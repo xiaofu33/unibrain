@@ -3,7 +3,7 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_classic.retrievers.document_compressors.base import BaseDocumentCompressor
 from zhipuai import ZhipuAI
-from config import settings
+from app.core.config import settings
 
 import httpx
 

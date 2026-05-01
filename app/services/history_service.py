@@ -1,7 +1,7 @@
 import uuid
 import datetime
 from sqlalchemy.future import select
-from database import AsyncSessionLocal, Conversation, Message
+from app.db.session import AsyncSessionLocal, Conversation, Message
 
 class HistoryService:
     async def create_conversation(self, title: str = "新对话"):

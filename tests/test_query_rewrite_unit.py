@@ -19,8 +19,8 @@ def mock_qa_deps():
     # 在导入 QAService 之前 Mock 掉 langchain_openai
     with patch("langchain_openai.ChatOpenAI"), \
          patch("services.reranker_service.ZhipuAIReranker"):
-        from services.qa_service import QAService
-        from config import settings
+        from app.services.qa_service import QAService
+        from app.core.config import settings
         
         qa_service = QAService()
         qa_service.llm = AsyncMock()

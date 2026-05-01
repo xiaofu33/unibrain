@@ -14,7 +14,7 @@ def mock_qa_service():
     with patch("langchain_openai.ChatOpenAI"), \
          patch("services.document_service.document_service"), \
          patch("services.reranker_service.ZhipuAIReranker"):
-        from services.qa_service import QAService
+        from app.services.qa_service import QAService
         service = QAService()
         service.llm = AsyncMock()
         return service

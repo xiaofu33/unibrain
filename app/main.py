@@ -1,18 +1,24 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import api
+from app.api import api
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import os
 from contextlib import asynccontextmanager
-from services.cache_service import cache_service
+from app.services.cache_service import cache_service
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 启动：初始化向量索引结构内容封装完毕。
+    # 启动：自动创建数据库表（如果不存在）
+    from app.db.session import engine, Base
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    print("✅ 数据库表初始化完成")
+
+    # 启动：初始化 Redis 向量索引
     await cache_service.init_indices()
     yield
-    # 关闭：清理连接内容封装完毕。
+    # 关闭：清理连接
     await cache_service.close()
 # Setup Huggingface Mirror to prevent download failures in China
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"

@@ -5,10 +5,10 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter, MarkdownHeaderTextSplitter
 from langchain_elasticsearch import ElasticsearchStore
 from elasticsearch import Elasticsearch
-from config import settings
+from app.core.config import settings
 import httpx
 import os
-from services.cache_service import cache_service
+from app.services.cache_service import cache_service
 
 
 class ZhipuEmbeddings(Embeddings):

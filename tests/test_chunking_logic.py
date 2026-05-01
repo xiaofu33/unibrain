@@ -1,5 +1,5 @@
 import pytest
-from services.document_service import DocumentService
+from app.services.document_service import DocumentService
 from langchain_core.documents import Document
 
 def test_markdown_chunking_with_context():

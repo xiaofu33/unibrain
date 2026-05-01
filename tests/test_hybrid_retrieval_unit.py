@@ -1,8 +1,8 @@
 import pytest
 import asyncio
-from services.document_service import document_service
+from app.services.document_service import document_service
 from langchain_core.documents import Document
-from config import settings
+from app.core.config import settings
 
 @pytest.mark.asyncio
 async def test_hybrid_search_functionality():

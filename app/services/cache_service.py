@@ -6,7 +6,7 @@ from redis.asyncio import Redis
 from redis.commands.search.field import VectorField, TextField
 from redis.commands.search.query import Query
 from redis.commands.search.index_definition import IndexDefinition, IndexType
-from config import settings
+from app.core.config import settings
 from langchain_core.documents import Document
 
 class CacheService:

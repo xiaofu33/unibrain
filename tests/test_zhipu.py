@@ -4,7 +4,7 @@ import sys
 # Ensure current dir is in sys.path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from config import settings
+from app.core.config import settings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 def main():

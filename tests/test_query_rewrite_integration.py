@@ -1,8 +1,8 @@
 import asyncio
 import pytest
-from services.qa_service import qa_service
-from services.history_service import history_service
-from config import settings
+from app.services.qa_service import qa_service
+from app.services.history_service import history_service
+from app.core.config import settings
 
 @pytest.mark.asyncio
 async def test_query_rewrite_integration():

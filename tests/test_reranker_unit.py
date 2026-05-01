@@ -1,7 +1,7 @@
 import asyncio
 import pytest
 from langchain_core.documents import Document
-from services.reranker_service import ZhipuAIReranker
+from app.services.reranker_service import ZhipuAIReranker
 
 @pytest.mark.asyncio
 async def test_reranker():

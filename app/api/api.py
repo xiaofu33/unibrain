@@ -2,9 +2,9 @@ from fastapi import APIRouter, File, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse
 import json
 from typing import Optional
-from services.document_service import document_service
-from services.qa_service import qa_service
-from services.history_service import history_service
+from app.services.document_service import document_service
+from app.services.qa_service import qa_service
+from app.services.history_service import history_service
 import shutil
 import os
 from pydantic import BaseModel
@@ -108,6 +108,6 @@ async def delete_document(filename: str):
 @router.post("/cache/clear", tags=["System"])
 async def clear_cache():
     """[企业运维] 手动强制清空所有层级的语义缓存内容封装完毕。"""
-    from services.cache_service import cache_service
+    from app.services.cache_service import cache_service
     await cache_service.clear_all_cache()
     return {"message": "All semantic caches have been cleared."}

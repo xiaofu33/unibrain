@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy import Column, String, Text, DateTime, ForeignKey
 import datetime
-from config import settings
+from app.core.config import settings
 
 # 用于配置 PostgreSQL 的异步数据库引擎
 engine = create_async_engine(

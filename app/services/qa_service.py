@@ -3,15 +3,15 @@ import json
 import asyncio
 import urllib.parse
 from typing import List, Set, Optional, Tuple
-from config import settings
+from app.core.config import settings
 from langchain_openai import ChatOpenAI
 from langchain_core.documents import Document
 from langchain_classic.retrievers.ensemble import EnsembleRetriever
 from langchain_elasticsearch import ElasticsearchRetriever
 from elasticsearch import Elasticsearch
-from services.document_service import document_service
-from services.reranker_service import ZhipuAIReranker
-from services.cache_service import cache_service
+from app.services.document_service import document_service
+from app.services.reranker_service import ZhipuAIReranker
+from app.services.cache_service import cache_service
 
 class QAService:
     def __init__(self):
@@ -31,7 +31,7 @@ class QAService:
         """
         history_str = ""
         if session_id:
-            from services.history_service import history_service
+            from app.services.history_service import history_service
             msgs = await history_service.get_messages(session_id)
             if msgs:
                 recent_msgs = msgs[-settings.QUERY_REWRITE_HISTORY_COUNT:]

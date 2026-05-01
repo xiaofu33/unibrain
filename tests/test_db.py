@@ -5,7 +5,7 @@ import os
 # Ensure current dir is in sys.path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from config import settings
+from app.core.config import settings
 
 def test_connection():
     print("========================================")
