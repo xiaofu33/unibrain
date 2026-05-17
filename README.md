@@ -47,9 +47,9 @@ cp .env.example .env  # 如果有 .env.example
 ### 运行服务
 ```bash
 # 启动开发服务器
-uv run uvicorn main:app --reload
+uv run uvicorn main:app --reload --port 8009
 ```
-访问 [http://localhost:8000](http://localhost:8000) 即可开始使用。
+访问 [http://localhost:8009](http://localhost:8009) 即可开始使用。
 
 ## ⚙️ 配置说明
 主要配置项位于 `config.py`，支持以下环境变量：
@@ -69,7 +69,7 @@ uv run uvicorn main:app --reload
 
 ## 📚 API 接口指南
 
-以下接口主要供 Java 端或其他业务端调用。完整、可交互的接口定义请在启动服务后访问 Swagger UI 面板：[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)  或访问 `/redoc` 离线风格文档。
+以下接口主要供 Java 端或其他业务端调用。完整、可交互的接口定义请在启动服务后访问 Swagger UI 面板：[http://127.0.0.1:8009/docs](http://127.0.0.1:8009/docs)  或访问 `/redoc` 离线风格文档。
 
 ### A. 文档上传与解析入库
 **Endpoint:** `POST /api/v1/documents/upload`  
@@ -86,7 +86,7 @@ body.add("file", new FileSystemResource(new File("/path/to/制度文档.pdf")));
 HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 RestTemplate restTemplate = new RestTemplate();
 ResponseEntity<String> response = restTemplate.postForEntity(
-    "http://127.0.0.1:8000/api/v1/documents/upload", 
+    "http://127.0.0.1:8009/api/v1/documents/upload", 
     requestEntity, 
     String.class
 );
