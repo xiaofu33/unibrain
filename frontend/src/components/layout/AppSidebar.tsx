@@ -96,7 +96,7 @@ export function AppSidebar({
   }
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="border-sidebar-border">
       {/* 顶栏：品牌名 + 按需搜索 + 原生折叠按钮 */}
       <SidebarHeader className="gap-2 p-2.5">
         <div className="flex items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
@@ -145,7 +145,7 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="新对话"
                   onClick={onNewChat}
-                  className="rounded-lg text-muted-foreground hover:text-foreground"
+                  className="rounded-lg text-sidebar-foreground"
                 >
                   <SquarePen />
                   <span>新对话</span>
@@ -157,7 +157,7 @@ export function AppSidebar({
                   tooltip="制度库"
                   isActive={activeModule === "documents"}
                   onClick={() => onSelectModule("documents")}
-                  className="rounded-lg text-muted-foreground hover:text-foreground data-active:text-foreground"
+                  className="rounded-lg text-sidebar-foreground"
                 >
                   <FolderOpen />
                   <span>制度库</span>
@@ -168,7 +168,7 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="检索统计"
                   onClick={() => toast.info("检索统计看板即将接入")}
-                  className="rounded-lg text-muted-foreground hover:text-foreground"
+                  className="rounded-lg text-sidebar-foreground"
                 >
                   <BarChart3 />
                   <span>检索统计</span>
@@ -178,9 +178,9 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* 历史会话分组（未选中拉灰 text-muted-foreground，hover / 选中加深至 text-foreground） */}
+        {/* 历史会话分组（分组小标题使用 --muted-foreground，列表项使用 --sidebar-foreground） */}
         <SidebarGroup className="flex-1 group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel className="text-muted-foreground/75">
+          <SidebarGroupLabel className="text-muted-foreground">
             最近
           </SidebarGroupLabel>
           <SidebarGroupContent className="flex flex-1 flex-col">
@@ -209,7 +209,7 @@ export function AppSidebar({
                         isActive={isActive}
                         onClick={() => onSelectSession(conv.id)}
                         title={conv.title}
-                        className="rounded-lg text-muted-foreground hover:text-foreground data-active:text-foreground"
+                        className="rounded-lg text-sidebar-foreground"
                       >
                         <span>{conv.title}</span>
                       </SidebarMenuButton>

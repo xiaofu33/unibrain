@@ -272,7 +272,7 @@ export function ChatView({
       {/* 收紧后的底部悬浮输入框（保持在底部原位，零冗余胶囊，纯输入区 + 圆形发送键） */}
       <div className="shrink-0 px-4 pt-1 pb-3 sm:px-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
-          <div className="flex items-end gap-2 rounded-2xl border border-border bg-background px-3.5 py-2 shadow-sm transition-all focus-within:border-foreground/25 focus-within:shadow-md">
+          <div className="flex items-end gap-2 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all focus-within:border-foreground/20 focus-within:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}

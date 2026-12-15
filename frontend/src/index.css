@@ -4,36 +4,36 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* 官方 shadcn/ui Neutral 主题语义变量（方案 A · 极简无框通透风） */
+/* 浅色模式语义变量（基于 ChatGPT 浅色界面 sRGB 像素实测色值） */
 :root {
   --radius: 0.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
+  --background: oklch(0.9911 0 0);
+  --foreground: oklch(0.1591 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
+  --card-foreground: oklch(0.1591 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.955 0.002 286.375);
-  --accent-foreground: oklch(0.141 0.005 285.823);
+  --popover-foreground: oklch(0.1591 0 0);
+  --primary: oklch(0.1591 0 0);
+  --primary-foreground: oklch(0.9911 0 0);
+  --secondary: oklch(0.967 0 0);
+  --secondary-foreground: oklch(0.1591 0 0);
+  --muted: oklch(0.967 0 0);
+  --muted-foreground: oklch(0.6698 0 0);
+  --accent: oklch(0.9521 0 0);
+  --accent-foreground: oklch(0.1591 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --sidebar: oklch(0.982 0.001 286.375);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.942 0.003 286.32);
-  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-border: oklch(0.925 0.003 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --destructive-foreground: oklch(0.9911 0 0);
+  --border: oklch(0.9461 0 0);
+  --input: oklch(0.9461 0 0);
+  --ring: oklch(0.6698 0 0);
+  --sidebar: oklch(0.9911 0 0);
+  --sidebar-foreground: oklch(0.1591 0 0);
+  --sidebar-primary: oklch(0.1591 0 0);
+  --sidebar-primary-foreground: oklch(0.9911 0 0);
+  --sidebar-accent: oklch(0.9521 0 0);
+  --sidebar-accent-foreground: oklch(0.1591 0 0);
+  --sidebar-border: oklch(0.934 0 0);
+  --sidebar-ring: oklch(0.6698 0 0);
 }
 
 .dark {
