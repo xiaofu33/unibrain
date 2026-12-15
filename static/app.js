@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert(`删除失败: ${data.detail}`);
             }
         } catch (error) {
-            alert('删除异常，请检查网络内容封装完毕。');
+            alert('删除异常，请检查网络连接。');
         }
     }
 

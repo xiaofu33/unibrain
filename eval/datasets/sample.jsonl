@@ -1,0 +1,6 @@
+{"id": "q001", "query": "内部推荐员工入职后奖励什么时候发放？", "org_ids": ["default"], "expected_titles": ["招商局金融科技有限公司内部推荐管理办法"], "expected_keywords": ["试用期", "奖励"], "is_negative": false}
+{"id": "q002", "query": "2024版职级体系中员工晋升需要满足什么条件？", "org_ids": ["default"], "expected_titles": ["招商金科员工职级体系管理办法"], "expected_keywords": ["晋升", "考核"], "is_negative": false}
+{"id": "q003", "query": "员工休年假的天数标准是如何规定的？", "org_ids": ["default"], "expected_titles": ["招商局金融科技有限公司休假管理办法"], "expected_keywords": ["年假", "天"], "is_negative": false}
+{"id": "q004", "query": "WiFi 打卡考勤异常应该怎么处理？", "org_ids": ["default"], "expected_titles": ["关于考勤优化事宜-WiFi打卡指引"], "expected_keywords": ["打卡", "考勤"], "is_negative": false}
+{"id": "neg001", "query": "公司太空旅行补贴报销标准是多少？", "org_ids": ["default"], "expected_titles": [], "expected_keywords": [], "is_negative": true}
+{"id": "neg002", "query": "查看无权限子公司的员工休假规定", "org_ids": ["unauthorized_org"], "expected_titles": [], "expected_keywords": [], "is_negative": true}

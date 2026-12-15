@@ -1,37 +1,45 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from app.api import api
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 import os
 from contextlib import asynccontextmanager
-from app.services.cache_service import cache_service
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from app.api.v1.router import api_router
+from app.core.logging import get_logger, setup_logging
+from app.infra.db.session import close_db_engine, init_db_tables
+from app.infra.search.es_client import close_es_client
+from app.infra.search.es_store import ElasticsearchChildStore
+
+setup_logging()
+logger = get_logger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 启动：自动创建数据库表（如果不存在）
-    from app.db.session import engine, Base
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    print("✅ 数据库表初始化完成")
+    # 启动：初始化 PostgreSQL 业务表（conversations / messages / documents / parent_chunks）
+    await init_db_tables()
+    logger.info("PostgreSQL 数据表初始化完成")
 
-    # 启动：初始化 Redis 向量索引
-    await cache_service.init_indices()
+    # 启动：初始化 Elasticsearch 显式 Mapping（容忍 ES 尚未就绪时的告警）
+    try:
+        await ElasticsearchChildStore().ensure_index()
+    except Exception as e:
+        logger.warning("启动阶段 ES 索引初始化跳过（将在首次写入/检索时重试）: %s", e)
+
     yield
-    # 关闭：清理连接
-    await cache_service.close()
-# Setup Huggingface Mirror to prevent download failures in China
-os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+
+    # 关闭：优雅释放连接池
+    await close_es_client()
+    await close_db_engine()
 
 
 app = FastAPI(
-    title="Intelligent Q&A Microservice",
-    description="RAG-based intelligent Q&A module for Institution Management System",
-    version="1.0.0",
-    lifespan=lifespan
+    title="Unibrain 制度智能问答微服务",
+    description="基于 MinerU + VLM + 父子切片 + ES 混合检索(Dense+BM25+RRF) + Rerank 的企业制度 RAG 系统",
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# 为前端调用和主 Java 系统配置跨域资源共享 (CORS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -40,17 +48,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 挂载核心 API 路由
-app.include_router(api.router, prefix="/api/v1")
+app.include_router(api_router, prefix="/api/v1")
 
-# 确保静态文件目录存在
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
 
 @app.get("/")
 def serve_index():
     return FileResponse("static/index.html")
 
+
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "message": "Service is running"}
+    return {"status": "ok", "version": "2.0.0"}

@@ -11,17 +11,14 @@ services:
     environment:
       # 覆盖 .env 中的 localhost 地址为 Docker 内部服务名
       - POSTGRES_HOST=db
-      - REDIS_URL=redis://redis:6379
       - ES_URL=http://es:9200
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_started
       es:
         condition: service_healthy
 
-  # PostgreSQL: 关系型数据库 (会话历史)
+  # PostgreSQL: 关系型数据库（会话历史、文档元数据、父块原文存储）
   db:
     image: postgres:16-alpine
     container_name: unibrain-db
@@ -31,7 +28,7 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=unibrain_db
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -40,20 +37,9 @@ services:
       timeout: 5s
       retries: 5
 
-  # Redis Stack: 语义缓存 + 管理界面
-  redis:
-    image: redis/redis-stack:latest
-    container_name: unibrain-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"   # Redis 端口
-      - "8001:8001"   # RedisInsight 界面
-    volumes:
-      - redis_data:/data
-
-  # Elasticsearch: 向量知识库
+  # Elasticsearch 8.x: 承载 Child Chunk 的 HNSW 向量检索 + BM25 全文检索 + Metadata 过滤
   es:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.3
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/elasticsearch:8.11.3
     container_name: unibrain-es
     restart: always
     environment:
@@ -72,5 +58,4 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
   es_data:
