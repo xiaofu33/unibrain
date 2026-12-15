@@ -8,22 +8,29 @@ from app.schemas.document import BlockType, DocumentBlock, NormalizedDocument
 logger = get_logger(__name__)
 
 _TABLE_ENHANCE_PROMPT = (
-    "你是企业制度文档分析专家。请仔细分析该制度表格（特别注意跨行/跨列合并单元格的从属关系），"
-    "将其完整、准确地改写为语义清晰、便于检索的中文条款描述，保留所有数值、职级、天数与适用条件，"
-    "严禁遗漏或编造内容。"
+    "你是企业制度文档分析专家。请将表格核心规则（含跨行/跨列合并单元格的对应关系）"
+    "提炼为紧凑的中文条目，保留关键职级、数值、天数与适用条件，严格控制在 300 字以内，"
+    "禁止输出客套话或编造内容。"
 )
 
 _IMAGE_ENHANCE_PROMPT = (
-    "你是企业制度文档分析专家。请将图片中的审批流程图、组织架构图或规则示意图，"
-    "完整转写为结构化的中文步骤与节点关系描述，便于后续制度检索定位，严禁编造图中未出现的信息。"
+    "你是企业制度文档分析专家。若图片仅包含纯公文文字、红头、印章或无业务语义的装饰图，"
+    "请只回复 NONE（不要输出其他任何字符）。"
+    "若图片包含审批流程图、组织架构图或规则示意图，请用简洁的中文箭头步骤（如 A→B→C）"
+    "描述核心节点与流转条件，严格控制在 300 字以内，严禁编造。"
 )
+
+
+def _is_empty_or_none(text: str) -> bool:
+    cleaned = text.strip().strip("`'\".。").upper()
+    return not cleaned or cleaned == "NONE" or cleaned.startswith("NONE\n")
 
 
 class VLMEnhancer:
     """
-    混合策略 VLM 语义增强器（支持并发控制）：
+    混合策略 VLM 语义增强器（支持并发控制与无效图早退）：
     常规文本页直接走 MinerU/文本提取，仅对 TABLE / IMAGE 块并发触发 VLM 转写，
-    在控制成本和延迟的前提下解决合并单元格表格与流程图不可检索的问题。
+    通过紧缩 Prompt 与 NONE 早退机制显著降低耗时并避免噪声写入知识库。
     """
 
     def __init__(
@@ -51,14 +58,14 @@ class VLMEnhancer:
                         desc = await self.vlm_client.describe_table_text(
                             block.content, _TABLE_ENHANCE_PROMPT
                         )
-                    if desc:
+                    if desc and not _is_empty_or_none(desc):
                         block.enhanced_text = f"【表格语义摘要】\n{desc}"
                         return True
                 elif block.type == BlockType.IMAGE and block.image_base64:
                     desc = await self.vlm_client.describe_image(
                         block.image_base64, _IMAGE_ENHANCE_PROMPT
                     )
-                    if desc:
+                    if desc and not _is_empty_or_none(desc):
                         block.enhanced_text = f"【图表语义摘要】\n{desc}"
                         return True
                 return False
@@ -73,11 +80,10 @@ class VLMEnhancer:
 
         results = await asyncio.gather(*(_enhance_block(b) for b in target_blocks))
         enhanced_count = sum(1 for ok in results if ok)
-        if enhanced_count:
-            logger.info(
-                "VLM 图表增强完成: %s (成功增强 %d / %d 个图表块)",
-                doc.filename,
-                enhanced_count,
-                len(target_blocks),
-            )
+        logger.info(
+            "VLM 图表增强完成: %s (有效增强 %d / %d 个图表块)",
+            doc.filename,
+            enhanced_count,
+            len(target_blocks),
+        )
         return doc

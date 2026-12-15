@@ -9,7 +9,7 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 # VLM 输入图片最大边长，兼顾表格文字清晰度与 visual tokens 成本
-_MAX_IMAGE_SIDE = 1280
+_MAX_IMAGE_SIDE = 1024
 
 
 def _compress_image_base64(image_base64: str, max_side: int = _MAX_IMAGE_SIDE) -> tuple[str, str]:
@@ -67,7 +67,7 @@ class VLMClient:
         payload = {
             "model": self.model,
             "temperature": 0.1,
-            "max_tokens": 1536,
+            "max_tokens": 512,
             "messages": [
                 {
                     "role": "user",
@@ -108,7 +108,7 @@ class VLMClient:
         payload = {
             "model": self.model,
             "temperature": 0.1,
-            "max_tokens": 1536,
+            "max_tokens": 512,
             "messages": [
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": table_text},
