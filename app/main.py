@@ -53,9 +53,18 @@ app.include_router(api_router, prefix="/api/v1")
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+FRONTEND_DIST_DIR = os.path.join("frontend", "dist")
+FRONTEND_ASSETS_DIR = os.path.join(FRONTEND_DIST_DIR, "assets")
+if os.path.isdir(FRONTEND_ASSETS_DIR):
+    app.mount("/assets", StaticFiles(directory=FRONTEND_ASSETS_DIR), name="assets")
+
 
 @app.get("/")
 def serve_index():
+    """优先托管构建后的 React + shadcn 前端，未构建时回退旧版静态页"""
+    built_index = os.path.join(FRONTEND_DIST_DIR, "index.html")
+    if os.path.isfile(built_index):
+        return FileResponse(built_index)
     return FileResponse("static/index.html")
 
 
