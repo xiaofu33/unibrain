@@ -228,6 +228,7 @@ function AppShell() {
           <ChatView
             sessionTitle={currentSessionTitle}
             messages={messages}
+            documents={documents}
             isLoadingMessages={isLoadingMessages}
             isStreaming={isStreaming}
             previewTarget={previewTarget}

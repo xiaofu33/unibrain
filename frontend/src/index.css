@@ -34,6 +34,24 @@
   --sidebar-accent-foreground: oklch(0.17 0 0);
   --sidebar-border: oklch(0.934 0 0);
   --sidebar-ring: oklch(0.6698 0 0);
+
+  /* Beautiful UI 原版平滑多层阴影栈（1px 细环 + 指数衰减多层柔影） */
+  --shadow-hairline: 0 0 0 1px var(--border);
+  --shadow-card:
+    0 0 0 1px var(--border),
+    0 18px 47px 0 rgba(0, 0, 0, 0.03),
+    0 7.5px 19px 0 rgba(0, 0, 0, 0.02),
+    0 4px 10.5px 0 rgba(0, 0, 0, 0.02),
+    0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01),
+    0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01),
+    0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);
+  --shadow-raised:
+    0 0 0 1px var(--border),
+    0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04),
+    0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03),
+    0 5.25px 7px 0 rgba(0, 0, 0, 0.02),
+    0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01),
+    0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);
 }
 
 .dark {
@@ -64,6 +82,16 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 7%);
   --sidebar-ring: oklch(0.552 0.016 285.938);
+
+  /* 暗黑模式平滑阴影栈：微弱半透白细环与底层黑影融合 */
+  --shadow-hairline: 0 0 0 1px oklch(1 0 0 / 0.1);
+  --shadow-card:
+    0 0 0 1px oklch(1 0 0 / 0.11),
+    0 1px 2px oklch(0 0 0 / 0.2),
+    0 2px 6px oklch(0 0 0 / 0.2);
+  --shadow-raised:
+    0 0 0 1px oklch(1 0 0 / 0.13),
+    0 2px 10px oklch(0 0 0 / 0.22);
 }
 
 @theme inline {
@@ -101,6 +129,9 @@
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 6px);
+  --shadow-hairline: var(--shadow-hairline);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
 }
 
 @layer base {
@@ -195,4 +226,16 @@
 
 .prose-chat a {
   @apply underline underline-offset-4 hover:text-primary;
+}
+
+/* Beautiful UI 风格的微交互弹出动画 */
+@keyframes prompt-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }

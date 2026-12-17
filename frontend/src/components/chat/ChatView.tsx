@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
-  ArrowUp,
   Award,
   CalendarDays,
   Check,
   Copy,
   PanelRight,
   Sparkles,
-  Square,
   UserCheck,
   Wifi,
 } from "lucide-react"
@@ -29,14 +27,15 @@ import {
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { Textarea } from "@/components/ui/textarea"
 import { MarkdownContent } from "@/components/chat/MarkdownContent"
 import { PdfPreviewPanel } from "@/components/chat/PdfPreviewPanel"
-import type { ChatMessage, PreviewTarget } from "@/types/api"
+import { PromptBar } from "@/components/chat/PromptBar"
+import type { ChatMessage, DocumentInfo, PreviewTarget } from "@/types/api"
 
 interface ChatViewProps {
   sessionTitle: string | null
   messages: ChatMessage[]
+  documents: DocumentInfo[]
   isLoadingMessages: boolean
   isStreaming: boolean
   previewTarget: PreviewTarget | null
@@ -73,6 +72,7 @@ const QUICK_PROMPTS = [
 export function ChatView({
   sessionTitle,
   messages,
+  documents,
   isLoadingMessages,
   isStreaming,
   previewTarget,
@@ -81,7 +81,6 @@ export function ChatView({
   onOpenPreview,
   onClosePreview,
 }: ChatViewProps) {
-  const [input, setInput] = useState("")
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
@@ -101,20 +100,6 @@ export function ChatView({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages])
 
-  const handleSubmit = () => {
-    const trimmed = input.trim()
-    if (!trimmed || isStreaming) return
-    setInput("")
-    onSendMessage(trimmed)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      handleSubmit()
-    }
-  }
-
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -127,48 +112,6 @@ export function ChatView({
   }
 
   const isEmptyState = !isLoadingMessages && messages.length === 0
-  const hasInput = input.trim().length > 0
-
-  // 复用的极简胶囊输入框：空输入时灰态禁用，有输入时切换为参考图同款 #2C67C5 蓝色圆形发送键
-  const composerBox = (
-    <div className="flex items-end gap-2 rounded-[28px] border border-border bg-card py-2.5 pr-2.5 pl-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] transition-all focus-within:border-foreground/15 focus-within:shadow-[0_6px_28px_rgba(0,0,0,0.06)]">
-      <Textarea
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="问点关于公司制度的问题…"
-        rows={1}
-        className="max-h-36 min-h-8 flex-1 resize-none border-0 bg-transparent px-0 py-1 text-[14.5px] leading-6 font-normal tracking-normal shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
-      />
-
-      {isStreaming ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          aria-label="停止生成"
-          onClick={onStopStreaming}
-          className="size-8 shrink-0 rounded-full"
-        >
-          <Square className="size-3.5 fill-current" />
-        </Button>
-      ) : (
-        <button
-          type="button"
-          aria-label="发送"
-          disabled={!hasInput}
-          onClick={handleSubmit}
-          className={
-            hasInput
-              ? "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#2C67C5] text-white shadow-xs transition-all duration-150 hover:bg-[#2457AB] active:scale-95"
-              : "flex size-8 shrink-0 cursor-default items-center justify-center rounded-full bg-muted text-muted-foreground/60 transition-all duration-150"
-          }
-        >
-          <ArrowUp className="size-4 stroke-[2.25]" />
-        </button>
-      )}
-    </div>
-  )
 
   const chatPane = (
     <div className="flex h-full min-w-0 flex-col bg-background">
@@ -205,7 +148,13 @@ export function ChatView({
               Xiaofu，我能帮你做些什么？
             </h2>
 
-            {composerBox}
+            <PromptBar
+              variant="pill"
+              documents={documents}
+              isStreaming={isStreaming}
+              onSend={onSendMessage}
+              onStopStreaming={onStopStreaming}
+            />
 
             <div className="mt-4 flex flex-col gap-0.5 px-2.5">
               {QUICK_PROMPTS.map((item) => {
@@ -314,7 +263,13 @@ export function ChatView({
           {/* 底部悬浮胶囊输入框 */}
           <div className="shrink-0 px-4 pt-1 pb-3 sm:px-6">
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
-              {composerBox}
+              <PromptBar
+                variant="pill"
+                documents={documents}
+                isStreaming={isStreaming}
+                onSend={onSendMessage}
+                onStopStreaming={onStopStreaming}
+              />
 
               <p className="text-center text-[11px] text-muted-foreground/55">
                 回答依据企业制度原文生成，建议点击引用核对条款
