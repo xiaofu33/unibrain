@@ -103,7 +103,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={() => onSelectModule("chat")}
-            className="truncate px-1.5 text-sm font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+            className="truncate px-1.5 text-[15px] font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden"
           >
             UniBrain
           </button>
@@ -145,9 +145,9 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="新对话"
                   onClick={onNewChat}
-                  className="rounded-lg text-sidebar-foreground"
+                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                 >
-                  <SquarePen />
+                  <SquarePen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>新对话</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -157,9 +157,9 @@ export function AppSidebar({
                   tooltip="制度库"
                   isActive={activeModule === "documents"}
                   onClick={() => onSelectModule("documents")}
-                  className="rounded-lg text-sidebar-foreground"
+                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                 >
-                  <FolderOpen />
+                  <FolderOpen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>制度库</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -168,9 +168,9 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="检索统计"
                   onClick={() => toast.info("检索统计看板即将接入")}
-                  className="rounded-lg text-sidebar-foreground"
+                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                 >
-                  <BarChart3 />
+                  <BarChart3 strokeWidth={1.75} className="text-muted-foreground" />
                   <span>检索统计</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -178,9 +178,9 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* 历史会话分组（分组小标题使用 --muted-foreground，列表项使用 --sidebar-foreground） */}
+        {/* 历史会话分组（分组标签三级浅灰，未选中会话二级柔和深灰，hover/选中加深至一级主色） */}
         <SidebarGroup className="flex-1 group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel className="text-muted-foreground">
+          <SidebarGroupLabel className="text-xs font-normal tracking-normal text-muted-foreground/75">
             最近
           </SidebarGroupLabel>
           <SidebarGroupContent className="flex flex-1 flex-col">
@@ -209,7 +209,7 @@ export function AppSidebar({
                         isActive={isActive}
                         onClick={() => onSelectSession(conv.id)}
                         title={conv.title}
-                        className="rounded-lg text-sidebar-foreground"
+                        className="rounded-lg text-[13.5px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                       >
                         <span>{conv.title}</span>
                       </SidebarMenuButton>
@@ -264,7 +264,7 @@ export function AppSidebar({
                 XF
               </AvatarFallback>
             </Avatar>
-            <span className="truncate text-xs font-medium text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-xs font-normal text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
               Xiaofu
             </span>
           </div>

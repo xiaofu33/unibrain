@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   ArrowUp,
-  ArrowUpRight,
   Award,
   CalendarDays,
   Check,
@@ -127,6 +126,50 @@ export function ChatView({
     }
   }
 
+  const isEmptyState = !isLoadingMessages && messages.length === 0
+  const hasInput = input.trim().length > 0
+
+  // 复用的极简胶囊输入框：空输入时灰态禁用，有输入时切换为参考图同款 #2C67C5 蓝色圆形发送键
+  const composerBox = (
+    <div className="flex items-end gap-2 rounded-[28px] border border-border bg-card py-2.5 pr-2.5 pl-5 shadow-[0_4px_24px_rgba(0,0,0,0.04)] transition-all focus-within:border-foreground/15 focus-within:shadow-[0_6px_28px_rgba(0,0,0,0.06)]">
+      <Textarea
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="问点关于公司制度的问题…"
+        rows={1}
+        className="max-h-36 min-h-8 flex-1 resize-none border-0 bg-transparent px-0 py-1 text-[14.5px] leading-6 font-normal tracking-normal shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
+      />
+
+      {isStreaming ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label="停止生成"
+          onClick={onStopStreaming}
+          className="size-8 shrink-0 rounded-full"
+        >
+          <Square className="size-3.5 fill-current" />
+        </Button>
+      ) : (
+        <button
+          type="button"
+          aria-label="发送"
+          disabled={!hasInput}
+          onClick={handleSubmit}
+          className={
+            hasInput
+              ? "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#2C67C5] text-white shadow-xs transition-all duration-150 hover:bg-[#2457AB] active:scale-95"
+              : "flex size-8 shrink-0 cursor-default items-center justify-center rounded-full bg-muted text-muted-foreground/60 transition-all duration-150"
+          }
+        >
+          <ArrowUp className="size-4 stroke-[2.25]" />
+        </button>
+      )}
+    </div>
+  )
+
   const chatPane = (
     <div className="flex h-full min-w-0 flex-col bg-background">
       {/* 极简通透顶栏：无重复面包屑、无右侧 Badge、无底部全宽分割横线 */}
@@ -134,7 +177,7 @@ export function ChatView({
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:text-foreground md:hidden" />
           {sessionTitle && (
-            <h1 className="truncate text-sm font-medium text-foreground">
+            <h1 className="truncate text-sm font-normal tracking-normal text-foreground">
               {sessionTitle}
             </h1>
           )}
@@ -154,164 +197,132 @@ export function ChatView({
         )}
       </header>
 
-      {/* 对话消息滚动流 */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 py-4">
-          {isLoadingMessages ? (
-            <div className="flex flex-col gap-4 pt-4">
-              <div className="flex justify-end">
-                <Skeleton className="h-10 w-56 rounded-2xl" />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-5/6" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-            </div>
-          ) : messages.length === 0 ? (
-            /* 极简 Hero + 4 张干净推荐卡片 */
-            <div className="flex flex-1 flex-col items-center justify-center gap-7 pb-8">
-              <div className="flex flex-col items-center gap-3.5 text-center">
-                <div className="flex size-11 items-center justify-center rounded-2xl bg-muted text-foreground">
-                  <Sparkles className="size-5" />
-                </div>
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                  你好，我是 UniBrain 制度助手
-                </h2>
-              </div>
+      {isEmptyState ? (
+        /* 新对话居中态：标题 → 悬浮胶囊输入框 → 极简无框纵向快捷建议 */
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-16 sm:px-6">
+          <div className="w-full max-w-2xl">
+            <h2 className="mb-7 text-center text-[28px] leading-snug font-normal tracking-normal text-foreground">
+              Xiaofu，我能帮你做些什么？
+            </h2>
 
-              <div className="grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {QUICK_PROMPTS.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => onSendMessage(item.question)}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-left transition-colors hover:bg-muted/85"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {item.title}
-                        </span>
-                      </div>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-6 pt-1">
-              {messages.map((msg) => {
-                if (msg.sender === "user") {
-                  return (
-                    <div key={msg.id} className="flex justify-end">
-                      {/* 柔和浅灰底 + 深色文字用户气泡，自然轻盈 */}
-                      <div className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
-                        {msg.content}
-                      </div>
-                    </div>
-                  )
-                }
+            {composerBox}
 
+            <div className="mt-4 flex flex-col gap-0.5 px-2.5">
+              {QUICK_PROMPTS.map((item) => {
+                const Icon = item.icon
                 return (
-                  <div key={msg.id} className="group flex items-start gap-3">
-                    <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                      <Sparkles className="size-3.5" />
-                    </div>
-
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      {msg.error ? (
-                        <Alert variant="destructive">
-                          <AlertCircle />
-                          <AlertTitle>回答生成失败</AlertTitle>
-                          <AlertDescription>{msg.error}</AlertDescription>
-                        </Alert>
-                      ) : msg.isStreaming && !msg.content ? (
-                        <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
-                          <Spinner />
-                          <span>正在检索制度库…</span>
-                        </div>
-                      ) : (
-                        <MarkdownContent
-                          content={msg.content}
-                          onOpenPreview={onOpenPreview}
-                        />
-                      )}
-
-                      {!msg.isStreaming && !msg.error && msg.content && (
-                        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => handleCopy(msg.id, msg.content)}
-                            className="rounded-lg text-muted-foreground hover:text-foreground"
-                          >
-                            {copiedId === msg.id ? (
-                              <Check data-icon="inline-start" />
-                            ) : (
-                              <Copy data-icon="inline-start" />
-                            )}
-                            {copiedId === msg.id ? "已复制" : "复制"}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <button
+                    key={item.title}
+                    type="button"
+                    onClick={() => onSendMessage(item.question)}
+                    className="group flex items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-normal tracking-normal text-muted-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+                  >
+                    <Icon
+                      strokeWidth={1.75}
+                      className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground/85"
+                    />
+                    <span className="truncate">{item.title}</span>
+                  </button>
                 )
               })}
             </div>
-          )}
-          <div ref={bottomRef} />
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* 对话消息滚动流 */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 py-4">
+              {isLoadingMessages ? (
+                <div className="flex flex-col gap-4 pt-4">
+                  <div className="flex justify-end">
+                    <Skeleton className="h-10 w-56 rounded-2xl" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-5/6" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-6 pt-1">
+                  {messages.map((msg) => {
+                    if (msg.sender === "user") {
+                      return (
+                        <div key={msg.id} className="flex justify-end">
+                          {/* 柔和浅灰底 + 深色文字用户气泡，自然轻盈 */}
+                          <div className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[14.5px] leading-[1.7] font-normal tracking-normal text-foreground">
+                            {msg.content}
+                          </div>
+                        </div>
+                      )
+                    }
 
-      {/* 收紧后的底部悬浮输入框（保持在底部原位，零冗余胶囊，纯输入区 + 圆形发送键） */}
-      <div className="shrink-0 px-4 pt-1 pb-3 sm:px-6">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
-          <div className="flex items-end gap-2 rounded-2xl border border-border bg-card px-3.5 py-2 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all focus-within:border-foreground/20 focus-within:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="问点关于公司制度的问题…"
-              rows={1}
-              className="max-h-36 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1 text-sm shadow-none focus-visible:ring-0"
-            />
+                    return (
+                      <div key={msg.id} className="group flex items-start gap-3">
+                        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                          <Sparkles className="size-3.5" />
+                        </div>
 
-            {isStreaming ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label="停止生成"
-                onClick={onStopStreaming}
-                className="size-8 shrink-0 rounded-full"
-              >
-                <Square className="size-3.5 fill-current" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="icon"
-                aria-label="发送"
-                disabled={!input.trim()}
-                onClick={handleSubmit}
-                className="size-8 shrink-0 rounded-full"
-              >
-                <ArrowUp />
-              </Button>
-            )}
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                          {msg.error ? (
+                            <Alert variant="destructive">
+                              <AlertCircle />
+                              <AlertTitle>回答生成失败</AlertTitle>
+                              <AlertDescription>{msg.error}</AlertDescription>
+                            </Alert>
+                          ) : msg.isStreaming && !msg.content ? (
+                            <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                              <Spinner />
+                              <span>正在检索制度库…</span>
+                            </div>
+                          ) : (
+                            <MarkdownContent
+                              content={msg.content}
+                              onOpenPreview={onOpenPreview}
+                            />
+                          )}
+
+                          {!msg.isStreaming && !msg.error && msg.content && (
+                            <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => handleCopy(msg.id, msg.content)}
+                                className="rounded-lg text-muted-foreground hover:text-foreground"
+                              >
+                                {copiedId === msg.id ? (
+                                  <Check data-icon="inline-start" />
+                                ) : (
+                                  <Copy data-icon="inline-start" />
+                                )}
+                                {copiedId === msg.id ? "已复制" : "复制"}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
           </div>
 
-          <p className="text-center text-[11px] text-muted-foreground/55">
-            回答依据企业制度原文生成，建议点击引用核对条款
-          </p>
-        </div>
-      </div>
+          {/* 底部悬浮胶囊输入框 */}
+          <div className="shrink-0 px-4 pt-1 pb-3 sm:px-6">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
+              {composerBox}
+
+              <p className="text-center text-[11px] text-muted-foreground/55">
+                回答依据企业制度原文生成，建议点击引用核对条款
+              </p>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 

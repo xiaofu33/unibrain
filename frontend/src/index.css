@@ -8,30 +8,30 @@
 :root {
   --radius: 0.5rem;
   --background: oklch(0.9911 0 0);
-  --foreground: oklch(0.1591 0 0);
+  --foreground: oklch(0.17 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.1591 0 0);
+  --card-foreground: oklch(0.17 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.1591 0 0);
-  --primary: oklch(0.1591 0 0);
+  --popover-foreground: oklch(0.17 0 0);
+  --primary: oklch(0.17 0 0);
   --primary-foreground: oklch(0.9911 0 0);
   --secondary: oklch(0.967 0 0);
-  --secondary-foreground: oklch(0.1591 0 0);
+  --secondary-foreground: oklch(0.17 0 0);
   --muted: oklch(0.967 0 0);
   --muted-foreground: oklch(0.6698 0 0);
   --accent: oklch(0.9521 0 0);
-  --accent-foreground: oklch(0.1591 0 0);
+  --accent-foreground: oklch(0.17 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.9911 0 0);
   --border: oklch(0.9461 0 0);
   --input: oklch(0.9461 0 0);
   --ring: oklch(0.6698 0 0);
   --sidebar: oklch(0.9911 0 0);
-  --sidebar-foreground: oklch(0.1591 0 0);
-  --sidebar-primary: oklch(0.1591 0 0);
+  --sidebar-foreground: oklch(0.17 0 0);
+  --sidebar-primary: oklch(0.17 0 0);
   --sidebar-primary-foreground: oklch(0.9911 0 0);
   --sidebar-accent: oklch(0.9521 0 0);
-  --sidebar-accent-foreground: oklch(0.1591 0 0);
+  --sidebar-accent-foreground: oklch(0.17 0 0);
   --sidebar-border: oklch(0.934 0 0);
   --sidebar-ring: oklch(0.6698 0 0);
 }
@@ -67,7 +67,7 @@
 }
 
 @theme inline {
-  --font-sans: "Figtree Variable", "Inter", -apple-system, BlinkMacSystemFont,
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -122,18 +122,23 @@
 
 /* AI 回复区 Markdown 语义排版 */
 .prose-chat {
-  @apply text-sm leading-relaxed text-foreground;
+  @apply text-[14.5px] leading-[1.75] font-normal tracking-normal text-foreground;
 }
 
 .prose-chat p {
   @apply mb-3 last:mb-0;
 }
 
+.prose-chat strong,
+.prose-chat b {
+  @apply font-semibold text-foreground;
+}
+
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3,
 .prose-chat h4 {
-  @apply mt-4 mb-2 font-semibold tracking-tight text-foreground first:mt-0;
+  @apply mt-4 mb-2 font-medium tracking-normal text-foreground first:mt-0;
 }
 
 .prose-chat h2 {
@@ -141,7 +146,7 @@
 }
 
 .prose-chat h3 {
-  @apply text-sm;
+  @apply text-[14.5px];
 }
 
 .prose-chat ul {
@@ -176,7 +181,10 @@
   @apply bg-muted text-muted-foreground;
 }
 
-.prose-chat th,
+.prose-chat th {
+  @apply border-b border-border px-3 py-2 text-left font-medium;
+}
+
 .prose-chat td {
   @apply border-b border-border px-3 py-2 text-left;
 }
