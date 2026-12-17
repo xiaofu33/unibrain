@@ -169,15 +169,15 @@ export function PromptBar({
     const measure = measureRef.current
     if (!input || !controls || !measure) return
 
-    // 预留左右按钮（+ 按钮 32px + 发送按钮 32px + 间距）
-    const inlineInputWidth = controls.clientWidth - 84
+    // 预留左右按钮（+ 按钮 36px + 发送按钮 36px + 间距）
+    const inlineInputWidth = controls.clientWidth - 96
     const needsFullWidth =
       draft.includes("\n") || measure.offsetWidth + 12 > inlineInputWidth
     if (needsFullWidth !== expanded) {
       setExpanded(needsFullWidth)
     }
 
-    const minHeight = tall ? 52 : 30
+    const minHeight = tall ? 52 : 36
     const maxHeight = 140
     input.style.height = "0px"
     const contentHeight = input.scrollHeight
@@ -365,7 +365,7 @@ export function PromptBar({
         {/* ── 主输入容器 ── */}
         <div
           className={`relative flex flex-col overflow-hidden border border-border bg-card shadow-card transition-[border-radius] duration-150 ${
-            tall ? "gap-2 px-3.5 py-3" : "gap-1.5 px-2.5 py-2"
+            tall ? "gap-2 px-3.5 py-3" : "gap-1.5 px-3 py-2.5"
           } ${
             pill
               ? selectedDocs.length > 0 || wide
@@ -380,7 +380,7 @@ export function PromptBar({
           <span
             ref={measureRef}
             aria-hidden="true"
-            className="pointer-events-none invisible absolute text-[14.5px] leading-6 whitespace-pre"
+            className="pointer-events-none invisible absolute text-[15.5px] leading-6 whitespace-pre"
           >
             {draft}
           </span>
@@ -421,8 +421,8 @@ export function PromptBar({
             ref={controlsRef}
             className={`grid items-end gap-x-2 gap-y-1.5 ${
               wide
-                ? "grid-cols-[32px_minmax(0,1fr)_32px]"
-                : "grid-cols-[32px_minmax(0,1fr)_32px]"
+                ? "grid-cols-[36px_minmax(0,1fr)_36px]"
+                : "grid-cols-[36px_minmax(0,1fr)_36px]"
             }`}
           >
             {/* 左侧 + 按钮：唤起制度文档引用菜单 */}
@@ -435,14 +435,14 @@ export function PromptBar({
                 setPlusOpen((curr) => !curr)
                 inputRef.current?.focus()
               }}
-              className={`flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-foreground active:scale-95 ${
+              className={`flex size-9 shrink-0 items-center justify-center text-muted-foreground transition-all duration-150 hover:bg-accent hover:text-foreground active:scale-95 ${
                 pill ? "rounded-full" : "rounded-lg"
               } ${plusOpen ? "bg-accent text-foreground" : ""} ${
                 wide ? "col-start-1 row-start-2" : "col-start-1 row-start-1"
               }`}
             >
               <Plus
-                className={`size-4 transition-transform duration-150 ${
+                className={`size-[18px] transition-transform duration-150 ${
                   plusOpen ? "rotate-45" : ""
                 }`}
               />
@@ -495,8 +495,8 @@ export function PromptBar({
               }}
               placeholder={placeholder}
               aria-label="输入问题"
-              className={`min-w-0 w-full resize-none bg-transparent text-[14.5px] leading-6 font-normal tracking-normal text-foreground outline-none [overflow-wrap:anywhere] placeholder:text-muted-foreground/65 ${
-                tall ? "px-1.5 py-1" : "px-0.5 py-1"
+              className={`min-w-0 w-full resize-none bg-transparent text-[15.5px] leading-6 font-normal tracking-normal text-foreground outline-none [overflow-wrap:anywhere] placeholder:text-muted-foreground/65 ${
+                tall ? "px-1.5 py-1.5" : "px-0.5 py-1.5"
               } ${
                 wide
                   ? "col-span-full col-start-1 row-start-1"
@@ -510,11 +510,11 @@ export function PromptBar({
                 type="button"
                 aria-label="停止生成"
                 onClick={onStopStreaming}
-                className={`flex size-8 shrink-0 cursor-pointer items-center justify-center bg-secondary text-secondary-foreground transition-all duration-150 hover:bg-secondary/80 active:scale-95 ${
+                className={`flex size-9 shrink-0 cursor-pointer items-center justify-center bg-secondary text-secondary-foreground transition-all duration-150 hover:bg-secondary/80 active:scale-95 ${
                   pill ? "rounded-full" : "rounded-lg"
                 } ${wide ? "col-start-3 row-start-2" : "col-start-3 row-start-1"}`}
               >
-                <Square className="size-3.5 fill-current" />
+                <Square className="size-4 fill-current" />
               </button>
             ) : (
               <button
@@ -522,7 +522,7 @@ export function PromptBar({
                 aria-label="发送"
                 disabled={!canSend}
                 onClick={handleSend}
-                className={`flex size-8 shrink-0 items-center justify-center transition-all duration-150 ${
+                className={`flex size-9 shrink-0 items-center justify-center transition-all duration-150 ${
                   pill ? "rounded-full" : "rounded-lg"
                 } ${wide ? "col-start-3 row-start-2" : "col-start-3 row-start-1"} ${
                   canSend
@@ -530,7 +530,7 @@ export function PromptBar({
                     : "cursor-default bg-muted text-muted-foreground/55"
                 }`}
               >
-                <ArrowUp className="size-4 stroke-[2.25]" />
+                <ArrowUp className="size-[18px] stroke-[2.25]" />
               </button>
             )}
           </div>

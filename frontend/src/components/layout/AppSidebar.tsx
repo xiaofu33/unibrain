@@ -98,12 +98,12 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
       {/* 顶栏：品牌名 + 按需搜索 + 原生折叠按钮 */}
-      <SidebarHeader className="gap-2 p-2.5">
+      <SidebarHeader className="gap-2 px-3 pt-3 pb-1.5">
         <div className="flex items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
           <button
             type="button"
             onClick={() => onSelectModule("chat")}
-            className="truncate px-1.5 text-[15px] font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+            className="truncate px-1.5 text-[18px] font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden"
           >
             UniBrain
           </button>
@@ -115,11 +115,11 @@ export function AppSidebar({
               size="icon-sm"
               aria-label="搜索历史会话"
               onClick={handleToggleSearch}
-              className="size-7 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden [&_svg]:size-[18px]"
             >
               <Search />
             </Button>
-            <SidebarTrigger className="size-7 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+            <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-[18px]" />
           </div>
         </div>
 
@@ -140,12 +140,12 @@ export function AppSidebar({
         {/* 主导航分组（统一 rounded-lg，严格唯一选中态） */}
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="新对话"
                   onClick={onNewChat}
-                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
+                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <SquarePen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>新对话</span>
@@ -157,7 +157,7 @@ export function AppSidebar({
                   tooltip="制度库"
                   isActive={activeModule === "documents"}
                   onClick={() => onSelectModule("documents")}
-                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
+                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <FolderOpen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>制度库</span>
@@ -168,7 +168,7 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="检索统计"
                   onClick={() => toast.info("检索统计看板即将接入")}
-                  className="rounded-lg text-sm font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
+                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <BarChart3 strokeWidth={1.75} className="text-muted-foreground" />
                   <span>检索统计</span>
@@ -179,13 +179,13 @@ export function AppSidebar({
         </SidebarGroup>
 
         {/* 历史会话分组（分组标签三级浅灰，未选中会话二级柔和深灰，hover/选中加深至一级主色） */}
-        <SidebarGroup className="flex-1 group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel className="text-xs font-normal tracking-normal text-muted-foreground/75">
+        <SidebarGroup className="mt-3 flex-1 group-data-[collapsible=icon]:hidden">
+          <SidebarGroupLabel className="h-7 text-xs font-normal tracking-normal text-muted-foreground/75">
             最近
           </SidebarGroupLabel>
           <SidebarGroupContent className="flex flex-1 flex-col">
             {isLoadingConvs ? (
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {Array.from({ length: 5 }).map((_, idx) => (
                   <SidebarMenuItem key={idx}>
                     <SidebarMenuSkeleton />
@@ -199,7 +199,7 @@ export function AppSidebar({
                 </span>
               </div>
             ) : (
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {filteredConversations.map((conv) => {
                   const isActive =
                     activeModule === "chat" && conv.id === activeSessionId
@@ -209,7 +209,7 @@ export function AppSidebar({
                         isActive={isActive}
                         onClick={() => onSelectSession(conv.id)}
                         title={conv.title}
-                        className="rounded-lg text-[13.5px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
+                        className="h-9 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                       >
                         <span>{conv.title}</span>
                       </SidebarMenuButton>
@@ -256,15 +256,15 @@ export function AppSidebar({
       </SidebarContent>
 
       {/* 无分割线极简单行底栏：圆形头像 + 用户名在左，明暗切换与设置纯图标在右 */}
-      <SidebarFooter className="p-2.5">
+      <SidebarFooter className="px-3 py-2.5">
         <div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <div className="flex min-w-0 items-center gap-2">
-            <Avatar className="size-7 shrink-0 rounded-full">
+            <Avatar className="size-8 shrink-0 rounded-full">
               <AvatarFallback className="rounded-full bg-primary text-xs font-medium text-primary-foreground">
                 XF
               </AvatarFallback>
             </Avatar>
-            <span className="truncate text-xs font-normal text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-[13.5px] font-normal text-sidebar-foreground/90 group-data-[collapsible=icon]:hidden">
               Xiaofu
             </span>
           </div>
@@ -280,7 +280,7 @@ export function AppSidebar({
                     resolvedTheme === "dark" ? "切换浅色模式" : "切换深色模式"
                   }
                   onClick={toggleTheme}
-                  className="size-7 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
                   {resolvedTheme === "dark" ? <Sun /> : <Moon />}
                 </Button>
@@ -298,7 +298,7 @@ export function AppSidebar({
                   size="icon-sm"
                   aria-label="系统设置"
                   onClick={() => toast.info("系统设置即将开放")}
-                  className="size-7 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
                   <Settings />
                 </Button>

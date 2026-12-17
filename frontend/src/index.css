@@ -153,11 +153,11 @@
 
 /* AI 回复区 Markdown 语义排版 */
 .prose-chat {
-  @apply text-[14.5px] leading-[1.75] font-normal tracking-normal text-foreground;
+  @apply text-[15.5px] leading-[1.75] font-normal tracking-normal text-foreground;
 }
 
 .prose-chat p {
-  @apply mb-3 last:mb-0;
+  @apply mb-3.5 last:mb-0;
 }
 
 .prose-chat strong,
@@ -173,19 +173,19 @@
 }
 
 .prose-chat h2 {
-  @apply text-base;
+  @apply text-[17px] font-semibold tracking-normal;
 }
 
 .prose-chat h3 {
-  @apply text-[14.5px];
+  @apply text-[15.5px] font-semibold tracking-normal;
 }
 
 .prose-chat ul {
-  @apply mb-3 list-disc pl-5 flex flex-col gap-1;
+  @apply mb-3.5 list-disc pl-5 flex flex-col gap-1.5;
 }
 
 .prose-chat ol {
-  @apply mb-3 list-decimal pl-5 flex flex-col gap-1;
+  @apply mb-3.5 list-decimal pl-5 flex flex-col gap-1.5;
 }
 
 .prose-chat blockquote {

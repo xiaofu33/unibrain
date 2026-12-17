@@ -142,9 +142,9 @@ export function ChatView({
 
       {isEmptyState ? (
         /* 新对话居中态：标题 → 悬浮胶囊输入框 → 极简无框纵向快捷建议 */
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-16 sm:px-6">
-          <div className="w-full max-w-2xl">
-            <h2 className="mb-7 text-center text-[28px] leading-snug font-normal tracking-normal text-foreground">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[12vh] sm:px-6">
+          <div className="w-full max-w-[740px]">
+            <h2 className="mb-7 text-center text-[28px] leading-[36px] font-normal tracking-normal text-foreground">
               Xiaofu，我能帮你做些什么？
             </h2>
 
@@ -156,7 +156,7 @@ export function ChatView({
               onStopStreaming={onStopStreaming}
             />
 
-            <div className="mt-4 flex flex-col gap-0.5 px-2.5">
+            <div className="mt-4 flex flex-col gap-0.5 px-3.5">
               {QUICK_PROMPTS.map((item) => {
                 const Icon = item.icon
                 return (
@@ -164,11 +164,11 @@ export function ChatView({
                     key={item.title}
                     type="button"
                     onClick={() => onSendMessage(item.question)}
-                    className="group flex items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-normal tracking-normal text-muted-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
+                    className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-[14.5px] leading-6 font-normal tracking-normal text-muted-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
                   >
                     <Icon
                       strokeWidth={1.75}
-                      className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground/85"
+                      className="size-[17px] shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground/85"
                     />
                     <span className="truncate">{item.title}</span>
                   </button>
@@ -200,7 +200,7 @@ export function ChatView({
                       return (
                         <div key={msg.id} className="flex justify-end">
                           {/* 柔和浅灰底 + 深色文字用户气泡，自然轻盈 */}
-                          <div className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[14.5px] leading-[1.7] font-normal tracking-normal text-foreground">
+                          <div className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-[1.7] font-normal tracking-normal text-foreground">
                             {msg.content}
                           </div>
                         </div>
