@@ -97,34 +97,32 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
-      {/* 顶栏：品牌名 + 按需搜索 + 原生折叠按钮 */}
-      <SidebarHeader className="gap-2 px-3 pt-3 pb-1.5">
-        <div className="flex items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
+      {/* 顶栏：品牌名 + 按需搜索 + 原生折叠按钮（折叠按钮锚定 right-0，随宽度收缩自然滑至 56px 正中） */}
+      <SidebarHeader className="gap-2 overflow-hidden px-3 pt-3 pb-1.5">
+        <div className="relative flex h-8 items-center">
           <button
             type="button"
             onClick={() => onSelectModule("chat")}
-            className="truncate px-1.5 text-[18px] font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+            className="min-w-0 truncate pr-16 pl-1.5 text-[18px] font-semibold tracking-tight whitespace-nowrap text-sidebar-foreground transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0"
           >
             UniBrain
           </button>
 
-          <div className="flex items-center gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="搜索历史会话"
-              onClick={handleToggleSearch}
-              className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden [&_svg]:size-[18px]"
-            >
-              <Search />
-            </Button>
-            <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-[18px]" />
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="搜索历史会话"
+            onClick={handleToggleSearch}
+            className="absolute right-8.5 size-8 rounded-lg text-muted-foreground transition-opacity duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0 [&_svg]:size-[18px]"
+          >
+            <Search />
+          </Button>
+          <SidebarTrigger className="absolute right-0 size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-[18px]" />
         </div>
 
         {searchOpen && (
-          <div className="px-0.5 group-data-[collapsible=icon]:hidden">
+          <div className="px-0.5 transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:h-0 group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:opacity-0">
             <SidebarInput
               ref={searchInputRef}
               value={keyword}
@@ -137,15 +135,15 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        {/* 主导航分组（统一 rounded-lg，严格唯一选中态） */}
-        <SidebarGroup>
+        {/* 主导航分组（展开与折叠态图标左边距对齐，收起时仅平滑淡出文字） */}
+        <SidebarGroup className="px-2.5 py-2">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="新对话"
                   onClick={onNewChat}
-                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <SquarePen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>新对话</span>
@@ -157,7 +155,7 @@ export function AppSidebar({
                   tooltip="制度库"
                   isActive={activeModule === "documents"}
                   onClick={() => onSelectModule("documents")}
-                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <FolderOpen strokeWidth={1.75} className="text-muted-foreground" />
                   <span>制度库</span>
@@ -168,7 +166,7 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="检索统计"
                   onClick={() => toast.info("检索统计看板即将接入")}
-                  className="h-9 gap-2.5 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <BarChart3 strokeWidth={1.75} className="text-muted-foreground" />
                   <span>检索统计</span>
@@ -178,8 +176,8 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* 历史会话分组（分组标签三级浅灰，未选中会话二级柔和深灰，hover/选中加深至一级主色） */}
-        <SidebarGroup className="mt-3 flex-1 group-data-[collapsible=icon]:hidden">
+        {/* 历史会话分组（折叠时平滑淡出，避免 display:none 瞬间消失） */}
+        <SidebarGroup className="mt-3 flex-1 overflow-hidden transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
           <SidebarGroupLabel className="h-7 text-xs font-normal tracking-normal text-muted-foreground/75">
             最近
           </SidebarGroupLabel>
@@ -255,21 +253,21 @@ export function AppSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      {/* 无分割线极简单行底栏：圆形头像 + 用户名在左，明暗切换与设置纯图标在右 */}
-      <SidebarFooter className="px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      {/* 无分割线极简单行底栏：头像固定左锚点零位移，用户名与图标按钮折叠时平滑淡出 */}
+      <SidebarFooter className="overflow-hidden px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Avatar className="size-8 shrink-0 rounded-full">
               <AvatarFallback className="rounded-full bg-primary text-xs font-medium text-primary-foreground">
                 XF
               </AvatarFallback>
             </Avatar>
-            <span className="truncate text-[13.5px] font-normal text-sidebar-foreground/90 group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-[13.5px] font-normal whitespace-nowrap text-sidebar-foreground/90 transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
               Xiaofu
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5 group-data-[collapsible=icon]:hidden">
+          <div className="flex shrink-0 items-center gap-0.5 transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
