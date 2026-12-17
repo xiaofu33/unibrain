@@ -1,16 +1,17 @@
 import { useMemo, useRef, useState } from "react"
 import {
-  BarChart3,
-  Copy,
-  FolderOpen,
-  Moon,
-  MoreHorizontal,
-  Search,
-  Settings,
-  SquarePen,
-  Sun,
-  Trash2,
-} from "lucide-react"
+  BarChartIcon,
+  Copy01Icon,
+  Delete02Icon,
+  Folder02Icon,
+  Moon02Icon,
+  MoreHorizontalIcon,
+  PencilEdit02Icon,
+  Search01Icon,
+  Settings01Icon,
+  Sun02Icon,
+} from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 import { toast } from "sonner"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -116,7 +117,7 @@ export function AppSidebar({
             onClick={handleToggleSearch}
             className="absolute right-8.5 size-8 rounded-lg text-muted-foreground transition-opacity duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0 [&_svg]:size-[18px]"
           >
-            <Search />
+            <AppIcon icon={Search01Icon} active={searchOpen} />
           </Button>
           <SidebarTrigger className="absolute right-0 size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-[18px]" />
         </div>
@@ -143,9 +144,12 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="新对话"
                   onClick={onNewChat}
-                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-1.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
-                  <SquarePen strokeWidth={1.75} className="text-muted-foreground" />
+                  <AppIcon
+                    icon={PencilEdit02Icon}
+                    className="text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                  />
                   <span>新对话</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -155,9 +159,17 @@ export function AppSidebar({
                   tooltip="制度库"
                   isActive={activeModule === "documents"}
                   onClick={() => onSelectModule("documents")}
-                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-1.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
-                  <FolderOpen strokeWidth={1.75} className="text-muted-foreground" />
+                  <AppIcon
+                    icon={Folder02Icon}
+                    active={activeModule === "documents"}
+                    className={
+                      activeModule === "documents"
+                        ? "text-sidebar-foreground"
+                        : "text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                    }
+                  />
                   <span>制度库</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -166,9 +178,12 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip="检索统计"
                   onClick={() => toast.info("检索统计看板即将接入")}
-                  className="h-9 gap-2.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/85 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                  className="h-9 gap-1.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
-                  <BarChart3 strokeWidth={1.75} className="text-muted-foreground" />
+                  <AppIcon
+                    icon={BarChartIcon}
+                    className="text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                  />
                   <span>检索统计</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -178,7 +193,7 @@ export function AppSidebar({
 
         {/* 历史会话分组（折叠时平滑淡出，避免 display:none 瞬间消失） */}
         <SidebarGroup className="mt-3 flex-1 overflow-hidden transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
-          <SidebarGroupLabel className="h-7 text-xs font-normal tracking-normal text-muted-foreground/75">
+          <SidebarGroupLabel className="h-7 text-xs font-normal tracking-normal text-muted-foreground/80">
             最近
           </SidebarGroupLabel>
           <SidebarGroupContent className="flex flex-1 flex-col">
@@ -207,7 +222,7 @@ export function AppSidebar({
                         isActive={isActive}
                         onClick={() => onSelectSession(conv.id)}
                         title={conv.title}
-                        className="h-9 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
+                        className="h-9 rounded-lg text-[14px] font-normal tracking-normal text-sidebar-foreground/75 hover:text-sidebar-foreground data-active:text-sidebar-foreground"
                       >
                         <span>{conv.title}</span>
                       </SidebarMenuButton>
@@ -218,7 +233,7 @@ export function AppSidebar({
                             showOnHover
                             aria-label="会话更多操作"
                           >
-                            <MoreHorizontal />
+                            <AppIcon icon={MoreHorizontalIcon} />
                           </SidebarMenuAction>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent side="right" align="start">
@@ -229,7 +244,7 @@ export function AppSidebar({
                                 toast.success("已复制会话标题")
                               }}
                             >
-                              <Copy />
+                              <AppIcon icon={Copy01Icon} />
                               <span>复制标题</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
@@ -238,7 +253,7 @@ export function AppSidebar({
                                 toast.info("后端删除会话接口接入后即可删除")
                               }
                             >
-                              <Trash2 />
+                              <AppIcon icon={Delete02Icon} />
                               <span>删除会话</span>
                             </DropdownMenuItem>
                           </DropdownMenuGroup>
@@ -262,7 +277,7 @@ export function AppSidebar({
                 XF
               </AvatarFallback>
             </Avatar>
-            <span className="truncate text-[13.5px] font-normal whitespace-nowrap text-sidebar-foreground/90 transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
+            <span className="truncate text-[13.5px] font-normal whitespace-nowrap text-sidebar-foreground/80 transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0">
               Xiaofu
             </span>
           </div>
@@ -280,7 +295,11 @@ export function AppSidebar({
                   onClick={toggleTheme}
                   className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
-                  {resolvedTheme === "dark" ? <Sun /> : <Moon />}
+                  <AppIcon
+                    icon={Moon02Icon}
+                    altIcon={Sun02Icon}
+                    showAlt={resolvedTheme === "dark"}
+                  />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top">
@@ -298,7 +317,7 @@ export function AppSidebar({
                   onClick={() => toast.info("系统设置即将开放")}
                   className="size-8 rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
-                  <Settings />
+                  <AppIcon icon={Settings01Icon} />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top">系统设置</TooltipContent>

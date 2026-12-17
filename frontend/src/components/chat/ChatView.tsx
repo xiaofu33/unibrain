@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 import {
-  AlertCircle,
-  Award,
-  CalendarDays,
-  Check,
-  Copy,
-  PanelRight,
-  Sparkles,
-  UserCheck,
-  Wifi,
-} from "lucide-react"
+  AlertCircleIcon,
+  Award01Icon,
+  Calendar03Icon,
+  Copy01Icon,
+  SidebarRightIcon,
+  SparklesIcon,
+  Tick02Icon,
+  UserCheck01Icon,
+  Wifi01Icon,
+} from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -48,22 +49,22 @@ interface ChatViewProps {
 const QUICK_PROMPTS = [
   {
     title: "年休假天数与结转规定",
-    icon: CalendarDays,
+    icon: Calendar03Icon,
     question: "工作满5年有多少天年假？当年没休完可以跨年结转吗？",
   },
   {
     title: "WiFi 考勤打卡指引",
-    icon: Wifi,
+    icon: Wifi01Icon,
     question: "公司 WiFi 打卡具体怎么操作？连不上怎么办？",
   },
   {
     title: "2024版员工职级晋升标准",
-    icon: Award,
+    icon: Award01Icon,
     question: "2024版员工职级体系里，晋升需要满足哪些条件？",
   },
   {
     title: "新员工试用期与转正流程",
-    icon: UserCheck,
+    icon: UserCheck01Icon,
     question: "新员工试用期多久？转正需要准备哪些材料和流程？",
   },
 ]
@@ -134,7 +135,7 @@ export function ChatView({
             onClick={onClosePreview}
             className="rounded-lg text-muted-foreground hover:text-foreground"
           >
-            <PanelRight data-icon="inline-start" />
+            <AppIcon icon={SidebarRightIcon} data-icon="inline-start" />
             收起原文
           </Button>
         )}
@@ -157,23 +158,21 @@ export function ChatView({
             />
 
             <div className="mt-4 flex flex-col gap-0.5 px-3.5">
-              {QUICK_PROMPTS.map((item) => {
-                const Icon = item.icon
-                return (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => onSendMessage(item.question)}
-                    className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-[14.5px] leading-6 font-normal tracking-normal text-muted-foreground/85 transition-colors hover:bg-accent/60 hover:text-foreground"
-                  >
-                    <Icon
-                      strokeWidth={1.75}
-                      className="size-[17px] shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground/85"
-                    />
-                    <span className="truncate">{item.title}</span>
-                  </button>
-                )
-              })}
+              {QUICK_PROMPTS.map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={() => onSendMessage(item.question)}
+                  className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-[14.5px] leading-6 font-normal tracking-normal text-foreground/50 transition-colors hover:bg-accent/50 hover:text-foreground/80"
+                >
+                  <AppIcon
+                    icon={item.icon}
+                    tone="subtle"
+                    className="size-[17px] text-foreground/35 group-hover:text-foreground/60"
+                  />
+                  <span className="truncate">{item.title}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -209,14 +208,14 @@ export function ChatView({
 
                     return (
                       <div key={msg.id} className="group flex items-start gap-3">
-                        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                          <Sparkles className="size-3.5" />
+                        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-foreground">
+                          <AppIcon icon={SparklesIcon} strokeWidth={1.85} className="size-3.5" />
                         </div>
 
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                           {msg.error ? (
                             <Alert variant="destructive">
-                              <AlertCircle />
+                              <AppIcon icon={AlertCircleIcon} tone="active" />
                               <AlertTitle>回答生成失败</AlertTitle>
                               <AlertDescription>{msg.error}</AlertDescription>
                             </Alert>
@@ -239,13 +238,19 @@ export function ChatView({
                                 variant="ghost"
                                 size="xs"
                                 onClick={() => handleCopy(msg.id, msg.content)}
-                                className="rounded-lg text-muted-foreground hover:text-foreground"
+                                className={`rounded-lg transition-colors ${
+                                  copiedId === msg.id
+                                    ? "text-foreground"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
                               >
-                                {copiedId === msg.id ? (
-                                  <Check data-icon="inline-start" />
-                                ) : (
-                                  <Copy data-icon="inline-start" />
-                                )}
+                                <AppIcon
+                                  icon={Copy01Icon}
+                                  altIcon={Tick02Icon}
+                                  showAlt={copiedId === msg.id}
+                                  tone={copiedId === msg.id ? "strong" : "default"}
+                                  data-icon="inline-start"
+                                />
                                 {copiedId === msg.id ? "已复制" : "复制"}
                               </Button>
                             </div>

@@ -1,4 +1,9 @@
-import { ExternalLink, FileText, X } from "lucide-react"
+import {
+  Cancel01Icon,
+  File02Icon,
+  LinkSquare02Icon,
+} from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -26,7 +31,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
       {/* 顶栏（去掉生硬全宽分割线，保持通透质感） */}
       <div className="flex h-13 shrink-0 items-center justify-between gap-2 bg-sidebar px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <FileText className="size-4 shrink-0 text-muted-foreground" />
+          <AppIcon icon={File02Icon} tone="subtle" className="size-4 text-muted-foreground" />
           <span
             className="truncate text-xs font-medium text-foreground"
             title={target?.filename ?? "原文预览"}
@@ -46,7 +51,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                     rel="noopener noreferrer"
                     aria-label="在新标签页打开原文"
                   >
-                    <ExternalLink />
+                    <AppIcon icon={LinkSquare02Icon} />
                   </a>
                 </Button>
               </TooltipTrigger>
@@ -63,7 +68,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                 aria-label="关闭原文预览"
                 onClick={onClose}
               >
-                <X />
+                <AppIcon icon={Cancel01Icon} />
               </Button>
             </TooltipTrigger>
             <TooltipContent>收起原文</TooltipContent>
@@ -84,7 +89,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
           <Empty className="h-full border border-dashed border-border bg-card">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <FileText />
+                <AppIcon icon={File02Icon} tone="subtle" />
               </EmptyMedia>
               <EmptyTitle className="text-sm">选择制度来源查看原文</EmptyTitle>
               <EmptyDescription className="text-xs">

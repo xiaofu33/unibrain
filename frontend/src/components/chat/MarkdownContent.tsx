@@ -1,5 +1,6 @@
 import { useMemo } from "react"
-import { FileText } from "lucide-react"
+import { File02Icon } from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { Badge } from "@/components/ui/badge"
@@ -105,7 +106,11 @@ export function MarkdownContent({
                       })
                     }
                   >
-                    <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                    <AppIcon
+                      icon={File02Icon}
+                      tone="subtle"
+                      className="size-3.5 text-muted-foreground"
+                    />
                     <span className="truncate">{filename}</span>
                   </button>
                 </Badge>

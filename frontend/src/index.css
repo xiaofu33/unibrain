@@ -7,31 +7,31 @@
 /* 浅色模式语义变量（基于 ChatGPT 浅色界面 sRGB 像素实测色值） */
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.9911 0 0);
-  --foreground: oklch(0.17 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.22 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.17 0 0);
+  --card-foreground: oklch(0.22 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.17 0 0);
-  --primary: oklch(0.17 0 0);
+  --popover-foreground: oklch(0.22 0 0);
+  --primary: oklch(0.22 0 0);
   --primary-foreground: oklch(0.9911 0 0);
   --secondary: oklch(0.967 0 0);
-  --secondary-foreground: oklch(0.17 0 0);
+  --secondary-foreground: oklch(0.22 0 0);
   --muted: oklch(0.967 0 0);
-  --muted-foreground: oklch(0.6698 0 0);
+  --muted-foreground: oklch(0.58 0 0);
   --accent: oklch(0.9521 0 0);
-  --accent-foreground: oklch(0.17 0 0);
+  --accent-foreground: oklch(0.22 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.9911 0 0);
   --border: oklch(0.9461 0 0);
   --input: oklch(0.9461 0 0);
   --ring: oklch(0.6698 0 0);
-  --sidebar: oklch(0.9911 0 0);
-  --sidebar-foreground: oklch(0.17 0 0);
-  --sidebar-primary: oklch(0.17 0 0);
+  --sidebar: oklch(0.982 0 0);
+  --sidebar-foreground: oklch(0.25 0 0);
+  --sidebar-primary: oklch(0.22 0 0);
   --sidebar-primary-foreground: oklch(0.9911 0 0);
   --sidebar-accent: oklch(0.9521 0 0);
-  --sidebar-accent-foreground: oklch(0.17 0 0);
+  --sidebar-accent-foreground: oklch(0.22 0 0);
   --sidebar-border: oklch(0.934 0 0);
   --sidebar-ring: oklch(0.6698 0 0);
 
@@ -95,8 +95,8 @@
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -147,7 +147,15 @@
   }
 
   body {
-    @apply bg-sidebar text-foreground font-sans antialiased;
+    @apply bg-sidebar text-foreground font-sans;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    font-optical-sizing: auto;
+  }
+
+  .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 

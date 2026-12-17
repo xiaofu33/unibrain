@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from "react"
 import {
-  Eye,
-  FileText,
-  FolderOpen,
-  RefreshCw,
-  Search,
-  Trash2,
-  Upload,
-} from "lucide-react"
+  Delete02Icon,
+  File02Icon,
+  FolderLibraryIcon,
+  RefreshIcon,
+  Search01Icon,
+  Upload04Icon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -148,7 +149,7 @@ export function DocumentsView({
             disabled={isLoading}
             onClick={() => void onRefresh()}
           >
-            <RefreshCw data-icon="inline-start" />
+            <AppIcon icon={RefreshIcon} data-icon="inline-start" />
             刷新
           </Button>
           <Button
@@ -160,7 +161,7 @@ export function DocumentsView({
             {isUploading ? (
               <Spinner data-icon="inline-start" />
             ) : (
-              <Upload data-icon="inline-start" />
+              <AppIcon icon={Upload04Icon} data-icon="inline-start" />
             )}
             {isUploading ? "解析入库中..." : "上传制度"}
           </Button>
@@ -204,7 +205,7 @@ export function DocumentsView({
           >
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground">
-                {isUploading ? <Spinner /> : <Upload className="size-4" />}
+                {isUploading ? <Spinner /> : <AppIcon icon={Upload04Icon} className="size-4" />}
               </div>
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-foreground">
@@ -225,7 +226,11 @@ export function DocumentsView({
           {/* 搜索工具栏 */}
           <div className="flex items-center justify-between gap-3">
             <div className="relative w-full max-w-sm">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <AppIcon
+                icon={Search01Icon}
+                tone="subtle"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              />
               <Input
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
@@ -254,7 +259,7 @@ export function DocumentsView({
               <Empty className="border-0 py-14">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <FolderOpen />
+                    <AppIcon icon={FolderLibraryIcon} tone="subtle" />
                   </EmptyMedia>
                   <EmptyTitle className="text-base">
                     {keyword ? "未找到匹配的制度文档" : "制度知识库为空"}
@@ -281,7 +286,11 @@ export function DocumentsView({
                     <TableRow key={doc.doc_id || doc.filename}>
                       <TableCell>
                         <div className="flex items-center gap-2.5">
-                          <FileText className="size-4 shrink-0 text-muted-foreground" />
+                          <AppIcon
+                            icon={File02Icon}
+                            tone="subtle"
+                            className="size-4 text-muted-foreground"
+                          />
                           <div className="flex min-w-0 flex-col gap-0.5">
                             <span
                               className="truncate font-medium text-foreground"
@@ -327,7 +336,7 @@ export function DocumentsView({
                               })
                             }
                           >
-                            <Eye data-icon="inline-start" />
+                            <AppIcon icon={ViewIcon} data-icon="inline-start" />
                             预览
                           </Button>
                           <Button
@@ -337,7 +346,7 @@ export function DocumentsView({
                             className="text-destructive hover:text-destructive"
                             onClick={() => setDeletingDoc(doc)}
                           >
-                            <Trash2 data-icon="inline-start" />
+                            <AppIcon icon={Delete02Icon} data-icon="inline-start" />
                             删除
                           </Button>
                         </div>

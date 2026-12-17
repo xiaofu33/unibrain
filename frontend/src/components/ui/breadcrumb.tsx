@@ -1,7 +1,8 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
-import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
+import { ArrowRight01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -81,9 +82,7 @@ function BreadcrumbSeparator({
       className={cn("[&>svg]:size-3.5", className)}
       {...props}
     >
-      {children ?? (
-        <ChevronRightIcon />
-      )}
+      {children ?? <AppIcon icon={ArrowRight01Icon} tone="subtle" />}
     </li>
   )
 }
@@ -103,8 +102,7 @@ function BreadcrumbEllipsis({
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
+      <AppIcon icon={MoreHorizontalIcon} tone="subtle" />
       <span className="sr-only">More</span>
     </span>
   )

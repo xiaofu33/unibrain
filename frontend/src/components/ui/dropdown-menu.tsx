@@ -1,7 +1,8 @@
 import * as React from "react"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { AppIcon } from "@/components/ui/app-icon"
 
 function DropdownMenu({
   ...props
@@ -103,8 +104,7 @@ function DropdownMenuCheckboxItem({
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon
-          />
+          <AppIcon icon={Tick02Icon} tone="active" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -146,8 +146,7 @@ function DropdownMenuRadioItem({
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon
-          />
+          <AppIcon icon={Tick02Icon} tone="active" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -229,7 +228,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto" />
+      <AppIcon icon={ArrowRight01Icon} tone="subtle" className="ml-auto" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }

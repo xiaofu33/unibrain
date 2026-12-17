@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
-  ArrowUp,
-  BookOpen,
-  FileText,
-  GitCompare,
-  ListChecks,
-  Plus,
-  Search,
-  Sparkles,
-  Square,
-  X,
-} from "lucide-react"
+  ArrowUp02Icon,
+  BookOpen02Icon,
+  Cancel01Icon,
+  CheckListIcon,
+  File02Icon,
+  GitCompareIcon,
+  PlusSignIcon,
+  Search01Icon,
+  SparklesIcon,
+  StopIcon,
+} from "@hugeicons/core-free-icons"
+import { AppIcon, type IconSvgElement } from "@/components/ui/app-icon"
 import type { DocumentInfo } from "@/types/api"
 
 /**
@@ -43,7 +44,7 @@ interface SlashCommand {
   name: string
   desc: string
   prefix: string
-  icon: typeof Sparkles
+  icon: IconSvgElement
 }
 
 const SLASH_COMMANDS: SlashCommand[] = [
@@ -52,28 +53,28 @@ const SLASH_COMMANDS: SlashCommand[] = [
     name: "/总结条款",
     desc: "提炼相关制度的核心规定与要点",
     prefix: "请帮我总结以下制度的核心规定和关键条款：",
-    icon: Sparkles,
+    icon: SparklesIcon,
   },
   {
     key: "compare",
     name: "/对比差异",
     desc: "对比不同版本或两份制度的条款变化",
     prefix: "请对比以下两项制度或条款的具体差异：",
-    icon: GitCompare,
+    icon: GitCompareIcon,
   },
   {
     key: "steps",
     name: "/办理流程",
     desc: "按步骤梳理申请条件、所需材料与审批链",
     prefix: "请按步骤梳理以下事项的办理条件、所需材料和审批流程：",
-    icon: ListChecks,
+    icon: CheckListIcon,
   },
   {
     key: "check",
     name: "/合规核查",
     desc: "核对具体场景是否符合公司现行制度",
     prefix: "请根据公司现行制度核查以下情况是否合规并给出依据：",
-    icon: Search,
+    icon: Search01Icon,
   },
 ]
 
@@ -294,7 +295,7 @@ export function PromptBar({
                       className="relative z-10 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
                     >
                       <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-                        <FileText className="size-3.5" />
+                        <AppIcon icon={File02Icon} tone="subtle" className="size-3.5" />
                       </span>
                       <span className="shrink-0 text-[13px] font-medium text-foreground">
                         {doc.title}
@@ -312,35 +313,32 @@ export function PromptBar({
                 })}
 
               {menu === "slash" &&
-                commandRows.map((cmd, i) => {
-                  const Icon = cmd.icon
-                  return (
-                    <button
-                      key={cmd.key}
-                      type="button"
-                      ref={(el) => {
-                        rowRefs.current[i] = el
-                      }}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onMouseEnter={() => {
-                        setActive(i)
-                        setEngaged(true)
-                      }}
-                      onClick={() => pickCommand(cmd)}
-                      className="relative z-10 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
-                    >
-                      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-                        <Icon className="size-3.5" />
-                      </span>
-                      <span className="shrink-0 text-[13px] font-medium text-foreground">
-                        {cmd.name}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground/80">
-                        {cmd.desc}
-                      </span>
-                    </button>
-                  )
-                })}
+                commandRows.map((cmd, i) => (
+                  <button
+                    key={cmd.key}
+                    type="button"
+                    ref={(el) => {
+                      rowRefs.current[i] = el
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => {
+                      setActive(i)
+                      setEngaged(true)
+                    }}
+                    onClick={() => pickCommand(cmd)}
+                    className="relative z-10 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
+                  >
+                    <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+                      <AppIcon icon={cmd.icon} tone="subtle" className="size-3.5" />
+                    </span>
+                    <span className="shrink-0 text-[13px] font-medium text-foreground">
+                      {cmd.name}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground/80">
+                      {cmd.desc}
+                    </span>
+                  </button>
+                ))}
 
               {rowCount === 0 && (
                 <div className="flex h-9 items-center px-2.5 text-xs text-muted-foreground">
@@ -397,7 +395,11 @@ export function PromptBar({
                       "prompt-pop-in 180ms cubic-bezier(0.23,1,0.32,1) both",
                   }}
                 >
-                  <BookOpen className="size-3 shrink-0 text-muted-foreground" />
+                  <AppIcon
+                    icon={BookOpen02Icon}
+                    tone="subtle"
+                    className="size-3 text-muted-foreground"
+                  />
                   <span className="max-w-44 truncate">{doc.title}</span>
                   <button
                     type="button"
@@ -409,7 +411,7 @@ export function PromptBar({
                     }
                     className="flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    <X className="size-3" />
+                    <AppIcon icon={Cancel01Icon} tone="subtle" className="size-3" />
                   </button>
                 </span>
               ))}
@@ -441,7 +443,9 @@ export function PromptBar({
                 wide ? "col-start-1 row-start-2" : "col-start-1 row-start-1"
               }`}
             >
-              <Plus
+              <AppIcon
+                icon={PlusSignIcon}
+                active={plusOpen}
                 className={`size-[18px] transition-transform duration-150 ${
                   plusOpen ? "rotate-45" : ""
                 }`}
@@ -514,7 +518,11 @@ export function PromptBar({
                   pill ? "rounded-full" : "rounded-lg"
                 } ${wide ? "col-start-3 row-start-2" : "col-start-3 row-start-1"}`}
               >
-                <Square className="size-4 fill-current" />
+                <AppIcon
+                  icon={StopIcon}
+                  tone="strong"
+                  className="size-4 fill-current"
+                />
               </button>
             ) : (
               <button
@@ -530,7 +538,11 @@ export function PromptBar({
                     : "cursor-default bg-muted text-muted-foreground/55"
                 }`}
               >
-                <ArrowUp className="size-[18px] stroke-[2.25]" />
+                <AppIcon
+                  icon={ArrowUp02Icon}
+                  tone={canSend ? "strong" : "default"}
+                  className="size-[18px]"
+                />
               </button>
             )}
           </div>
