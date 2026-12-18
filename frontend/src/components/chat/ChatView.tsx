@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react"
 import {
+  ArrowDown01Icon,
   Award01Icon,
   Calendar03Icon,
   Copy01Icon,
+  Delete02Icon,
+  File02Icon,
+  PencilEdit02Icon,
   RefreshIcon,
   SidebarRightIcon,
   ThumbsDownIcon,
@@ -19,6 +23,14 @@ import {
   ChatContainerRoot,
   ChatContainerScrollAnchor,
 } from "@/components/ui/chat-container"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Loader } from "@/components/ui/loader"
 import {
   Message,
@@ -71,6 +83,8 @@ interface ChatViewProps {
   ) => void
   onOpenPreview: (target: PreviewTarget) => void
   onClosePreview: () => void
+  onRenameSession?: () => void
+  onDeleteSession?: () => void
 }
 
 const QUICK_PROMPTS = [
@@ -341,6 +355,8 @@ export function ChatView({
   onFeedback,
   onOpenPreview,
   onClosePreview,
+  onRenameSession,
+  onDeleteSession,
 }: ChatViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [expandedBadcaseId, setExpandedBadcaseId] = useState<string | null>(
@@ -385,39 +401,139 @@ export function ChatView({
     toast.success(`已记录 Badcase 原因：${reason}`)
   }
 
+  /** 将当前多轮对话整理为 Markdown 文本，供复制或导出使用 */
+  const buildConversationMarkdown = () => {
+    const title = sessionTitle || "未命名对话"
+    const sections = messages
+      .filter((m) => m.sender === "user" || m.sender === "ai")
+      .map((m) => {
+        const role = m.sender === "user" ? "## 提问" : "## 回答"
+        return `${role}\n\n${m.content.trim()}`
+      })
+    return `# ${title}\n\n${sections.join("\n\n---\n\n")}\n`
+  }
+
+  const handleCopyConversation = async () => {
+    if (messages.length === 0) return
+    try {
+      await navigator.clipboard.writeText(buildConversationMarkdown())
+      toast.success("已复制整段对话（Markdown）")
+    } catch {
+      toast.error("复制失败，请手动选择内容")
+    }
+  }
+
+  const handleExportMarkdown = () => {
+    if (messages.length === 0) return
+    const safeName = (sessionTitle || "conversation")
+      .replace(/[\\/:*?"<>|]+/g, "_")
+      .slice(0, 60)
+    const blob = new Blob([buildConversationMarkdown()], {
+      type: "text/markdown;charset=utf-8",
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `${safeName}.md`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success(`已导出 ${safeName}.md`)
+  }
+
   const isEmptyState = !isLoadingMessages && messages.length === 0
   const lastAiMessageId = [...messages]
     .reverse()
     .find((m) => m.sender === "ai")?.id
 
   const chatPane = (
-    <div className="flex h-full min-w-0 flex-col bg-background">
-      {/* 极简通透顶栏 */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:text-foreground md:hidden" />
-          {sessionTitle && (
-            <h1
-              title={sessionTitle}
-              className="truncate text-sm font-normal tracking-normal text-foreground"
+    <div className="relative flex h-full min-w-0 flex-col bg-background">
+      {/* 悬浮无边框顶栏 + 顶部背景色柔和渐隐遮罩（ChatGPT macOS 风格） */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20">
+        {!isEmptyState && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[84px] bg-[linear-gradient(to_bottom,var(--background)_0%,color-mix(in_oklch,var(--background)_92%,transparent)_48%,color-mix(in_oklch,var(--background)_55%,transparent)_74%,transparent_100%)]"
+          />
+        )}
+
+        <div className="relative flex h-12 items-center justify-between gap-3 px-4">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <SidebarTrigger className="pointer-events-auto size-8 rounded-lg text-muted-foreground hover:text-foreground md:hidden" />
+
+            {sessionTitle && !isEmptyState && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    title={sessionTitle}
+                    className="pointer-events-auto inline-flex max-w-[min(68vw,420px)] min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent/70"
+                  >
+                    <span className="truncate text-[15.5px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
+                      {sessionTitle}
+                    </span>
+                    <AppIcon
+                      icon={ArrowDown01Icon}
+                      tone="subtle"
+                      className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/75"
+                    />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" sideOffset={6} className="w-44">
+                  <DropdownMenuGroup>
+                    {onRenameSession && (
+                      <DropdownMenuItem onClick={onRenameSession}>
+                        <AppIcon icon={PencilEdit02Icon} />
+                        <span>重命名</span>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      disabled={messages.length === 0}
+                      onClick={() => void handleCopyConversation()}
+                    >
+                      <AppIcon icon={Copy01Icon} />
+                      <span>复制整段对话</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={messages.length === 0}
+                      onClick={handleExportMarkdown}
+                    >
+                      <AppIcon icon={File02Icon} />
+                      <span>导出 Markdown</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+
+                  {onDeleteSession && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={onDeleteSession}
+                        >
+                          <AppIcon icon={Delete02Icon} />
+                          <span>删除对话</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+
+          {previewTarget && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClosePreview}
+              className="pointer-events-auto rounded-lg text-muted-foreground hover:text-foreground"
             >
-              {sessionTitle}
-            </h1>
+              <AppIcon icon={SidebarRightIcon} data-icon="inline-start" />
+              收起原文
+            </Button>
           )}
         </div>
-
-        {previewTarget && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onClosePreview}
-            className="rounded-lg text-muted-foreground hover:text-foreground"
-          >
-            <AppIcon icon={SidebarRightIcon} data-icon="inline-start" />
-            收起原文
-          </Button>
-        )}
       </header>
 
       {isEmptyState ? (
@@ -460,10 +576,10 @@ export function ChatView({
           </p>
         </div>
       ) : (
-        /* 对话态：全高滚动消息流 + 底部渐变模糊悬浮输入框 */
+        /* 对话态：全高滚动消息流 + 顶部渐隐悬浮顶栏 + 底部渐变模糊悬浮输入框 */
         <div className="relative min-h-0 flex-1">
           <ChatContainerRoot className="relative h-full w-full">
-            <ChatContainerContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-4 pb-36 sm:px-6">
+            <ChatContainerContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-16 pb-36 sm:px-6">
                 {isLoadingMessages ? (
                   <div className="flex flex-col gap-4 pt-4">
                     <div className="flex justify-end">

@@ -61,6 +61,46 @@ export async function getConversationMessages(
   return data.messages ?? []
 }
 
+/** 重命名指定会话（演示会话仅本地生效） */
+export async function renameConversation(
+  sessionId: string,
+  title: string
+): Promise<ConversationItem> {
+  const normalized = title.trim()
+  if (sessionId.startsWith("demo-conv-") || isForceDemoMode()) {
+    return {
+      id: sessionId,
+      title: normalized,
+      created_at: new Date().toISOString(),
+    }
+  }
+  const res = await fetch(`${API_BASE}/conversations/${sessionId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: normalized }),
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `重命名会话失败 (${res.status})`)
+  }
+  const data = (await res.json()) as { conversation: ConversationItem }
+  return data.conversation
+}
+
+/** 删除指定会话及其历史消息（演示会话仅本地生效） */
+export async function deleteConversation(sessionId: string): Promise<void> {
+  if (sessionId.startsWith("demo-conv-") || isForceDemoMode()) {
+    return
+  }
+  const res = await fetch(`${API_BASE}/conversations/${sessionId}`, {
+    method: "DELETE",
+  })
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { detail?: string }
+    throw new Error(err.detail || `删除会话失败 (${res.status})`)
+  }
+}
+
 export interface StreamChatOptions {
   question: string
   sessionId: string | null

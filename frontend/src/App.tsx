@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Input } from "@/components/ui/input"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -8,10 +19,12 @@ import { DocumentsView } from "@/components/documents/DocumentsView"
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { ThemeProvider } from "@/components/theme-provider"
 import {
+  deleteConversation,
   getConversationMessages,
   listConversations,
   listDocuments,
   publishDocument,
+  renameConversation,
   streamChat,
 } from "@/services/api"
 import type {
@@ -41,6 +54,16 @@ function AppShell() {
 
   // 右侧 PDF 原文预览状态
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null)
+
+  // 会话重命名 / 删除弹窗状态（顶部下拉菜单与侧边栏共用）
+  const [renamingConv, setRenamingConv] = useState<ConversationItem | null>(
+    null
+  )
+  const [renameInput, setRenameInput] = useState("")
+  const [deletingConv, setDeletingConv] = useState<ConversationItem | null>(
+    null
+  )
+  const [isConvActionPending, setIsConvActionPending] = useState(false)
 
   // 制度知识库文档状态
   const [documents, setDocuments] = useState<DocumentInfo[]>([])
@@ -299,11 +322,73 @@ function AppShell() {
   )
 
   // 空对话态不显示重复的「开启新对话」标题，仅在已有会话时展示标题
-  const currentSessionTitle = useMemo(() => {
+  const activeConversation = useMemo(() => {
     if (!activeSessionId) return null
-    const found = conversations.find((c) => c.id === activeSessionId)
-    return found?.title ?? null
+    return conversations.find((c) => c.id === activeSessionId) ?? null
   }, [activeSessionId, conversations])
+
+  const currentSessionTitle = activeConversation?.title ?? null
+
+  // 打开重命名弹窗
+  const handleOpenRenameDialog = useCallback((conv: ConversationItem) => {
+    setRenamingConv(conv)
+    setRenameInput(conv.title)
+  }, [])
+
+  // 提交会话重命名
+  const handleConfirmRename = useCallback(async () => {
+    if (!renamingConv) return
+    const trimmed = renameInput.trim()
+    if (!trimmed) {
+      toast.error("会话标题不能为空")
+      return
+    }
+    if (trimmed === renamingConv.title) {
+      setRenamingConv(null)
+      return
+    }
+
+    setIsConvActionPending(true)
+    try {
+      const updated = await renameConversation(renamingConv.id, trimmed)
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === renamingConv.id ? { ...c, title: updated.title } : c
+        )
+      )
+      toast.success("已重命名对话")
+      setRenamingConv(null)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "重命名失败"
+      toast.error(msg)
+    } finally {
+      setIsConvActionPending(false)
+    }
+  }, [renamingConv, renameInput])
+
+  // 确认删除会话
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deletingConv) return
+    setIsConvActionPending(true)
+    try {
+      await deleteConversation(deletingConv.id)
+      setConversations((prev) => prev.filter((c) => c.id !== deletingConv.id))
+      if (activeSessionId === deletingConv.id) {
+        abortRef.current?.abort()
+        abortRef.current = null
+        setIsStreaming(false)
+        setActiveSessionId(null)
+        setMessages([])
+      }
+      toast.success("已删除对话")
+      setDeletingConv(null)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "删除失败"
+      toast.error(msg)
+    } finally {
+      setIsConvActionPending(false)
+    }
+  }, [deletingConv, activeSessionId])
 
   return (
     <SidebarProvider className="h-dvh overflow-hidden">
@@ -315,6 +400,8 @@ function AppShell() {
         isLoadingConvs={isLoadingConvs}
         onSelectSession={(id) => void handleSelectSession(id)}
         onNewChat={handleNewChat}
+        onRenameSession={handleOpenRenameDialog}
+        onDeleteSession={setDeletingConv}
       />
 
       <SidebarInset className="h-full min-w-0 overflow-hidden bg-background">
@@ -333,6 +420,16 @@ function AppShell() {
             onFeedback={handleFeedback}
             onOpenPreview={setPreviewTarget}
             onClosePreview={() => setPreviewTarget(null)}
+            onRenameSession={
+              activeConversation
+                ? () => handleOpenRenameDialog(activeConversation)
+                : undefined
+            }
+            onDeleteSession={
+              activeConversation
+                ? () => setDeletingConv(activeConversation)
+                : undefined
+            }
           />
         ) : (
           <DocumentsView
@@ -342,6 +439,90 @@ function AppShell() {
           />
         )}
       </SidebarInset>
+
+      {/* 会话重命名弹窗 */}
+      <AlertDialog
+        open={Boolean(renamingConv)}
+        onOpenChange={(open) => {
+          if (!open && !isConvActionPending) {
+            setRenamingConv(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>重命名对话</AlertDialogTitle>
+            <AlertDialogDescription>
+              为当前对话设置一个更清晰的名称，方便在侧边栏中检索。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleConfirmRename()
+            }}
+          >
+            <Input
+              autoFocus
+              value={renameInput}
+              onChange={(e) => setRenameInput(e.target.value)}
+              placeholder="输入对话标题"
+              maxLength={255}
+              disabled={isConvActionPending}
+            />
+          </form>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isConvActionPending}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isConvActionPending || !renameInput.trim()}
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmRename()
+              }}
+            >
+              {isConvActionPending ? "保存中..." : "保存"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 会话删除确认弹窗 */}
+      <AlertDialog
+        open={Boolean(deletingConv)}
+        onOpenChange={(open) => {
+          if (!open && !isConvActionPending) {
+            setDeletingConv(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除对话？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将永久删除「{deletingConv?.title}」及其全部问答记录，此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isConvActionPending}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isConvActionPending}
+              onClick={(e) => {
+                e.preventDefault()
+                void handleConfirmDelete()
+              }}
+            >
+              {isConvActionPending ? "删除中..." : "删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SidebarProvider>
   )
 }

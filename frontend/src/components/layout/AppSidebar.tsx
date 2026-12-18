@@ -56,6 +56,8 @@ interface AppSidebarProps {
   isLoadingConvs: boolean
   onSelectSession: (sessionId: string) => void
   onNewChat: () => void
+  onRenameSession?: (conv: ConversationItem) => void
+  onDeleteSession?: (conv: ConversationItem) => void
 }
 
 /** 极简克制单层侧边栏（原生 shadcn Sidebar collapsible="icon"，无冗余分割线与数字徽章） */
@@ -67,6 +69,8 @@ export function AppSidebar({
   isLoadingConvs,
   onSelectSession,
   onNewChat,
+  onRenameSession,
+  onDeleteSession,
 }: AppSidebarProps) {
   const { resolvedTheme, toggleTheme } = useTheme()
   const { state, setOpen } = useSidebar()
@@ -238,6 +242,14 @@ export function AppSidebar({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent side="right" align="start">
                           <DropdownMenuGroup>
+                            {onRenameSession && (
+                              <DropdownMenuItem
+                                onClick={() => onRenameSession(conv)}
+                              >
+                                <AppIcon icon={PencilEdit02Icon} />
+                                <span>重命名</span>
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
                               onClick={() => {
                                 void navigator.clipboard?.writeText(conv.title)
@@ -247,15 +259,15 @@ export function AppSidebar({
                               <AppIcon icon={Copy01Icon} />
                               <span>复制标题</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() =>
-                                toast.info("后端删除会话接口接入后即可删除")
-                              }
-                            >
-                              <AppIcon icon={Delete02Icon} />
-                              <span>删除会话</span>
-                            </DropdownMenuItem>
+                            {onDeleteSession && (
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onClick={() => onDeleteSession(conv)}
+                              >
+                                <AppIcon icon={Delete02Icon} />
+                                <span>删除会话</span>
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>

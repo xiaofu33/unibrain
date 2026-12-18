@@ -14,6 +14,12 @@ class ChatRequest(BaseModel):
     version: Optional[str] = Field(default=None, description="限定制度版本")
 
 
+class ConversationUpdateRequest(BaseModel):
+    """会话重命名请求体"""
+
+    title: str = Field(..., min_length=1, max_length=255, description="新会话标题")
+
+
 class CitationItem(BaseModel):
     """强制溯源引用项"""
 
