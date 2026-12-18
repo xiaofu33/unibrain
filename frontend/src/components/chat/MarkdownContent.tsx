@@ -37,8 +37,13 @@ export function MarkdownContent({
       return ""
     })
 
+    // 兼容历史消息中以 <hr/> 开头且缺少空行导致 CommonMark 吞并后续 Markdown 的溯源段落
+    const normalized = replaced
+      .replace(/<hr\s*\/?>\s*\n?/gi, "\n\n---\n\n")
+      .replace(/(\*\*📚 制度原文溯源：\*\*)\s*\n(?!\n)/g, "$1\n\n")
+
     return {
-      cleanedMarkdown: replaced.trim(),
+      cleanedMarkdown: normalized.trim(),
       citations: found,
     }
   }, [content])

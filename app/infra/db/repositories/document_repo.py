@@ -229,6 +229,22 @@ class DocumentRepository:
             await session.commit()
             return result.rowcount or 0
 
+    async def get_storage_paths_by_doc_ids(self, doc_ids: List[str]) -> Dict[str, str]:
+        """按 doc_id 批量查询文档相对存储路径，返回 {doc_id: storage_path 或 filename}"""
+        if not doc_ids:
+            return {}
+        async with AsyncSessionLocal() as session:
+            stmt = select(
+                DocumentRecord.doc_id,
+                DocumentRecord.storage_path,
+                DocumentRecord.filename,
+            ).where(DocumentRecord.doc_id.in_(doc_ids))
+            rows = (await session.execute(stmt)).all()
+            return {
+                doc_id: (storage_path or filename or "")
+                for doc_id, storage_path, filename in rows
+            }
+
     async def delete_by_id(self, doc_id: str) -> int:
         """删除文档记录（级联删除关联父块）"""
         async with AsyncSessionLocal() as session:

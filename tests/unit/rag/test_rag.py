@@ -117,3 +117,45 @@ def test_fastapi_app_imports_and_routes_registered():
     assert "/api/v1/documents" in paths
     assert "/api/v1/documents/upload" in paths
     assert "/api/v1/conversations" in paths
+
+
+def test_build_citations_uses_storage_path_and_preserves_slashes():
+    """验证溯源链接优先使用带子目录的 storage_path，并正确保留斜杠且编码中文"""
+    from app.rag.pipeline import RAGPipeline
+    from app.schemas.retrieval import ParentContext
+
+    contexts = [
+        ParentContext(
+            parent_id="p1",
+            doc_id="doc_59295f8fd7a7408f",
+            title="招商金科薪酬管理办法",
+            filename="15.招商金科薪酬管理办法.pdf",
+            version="招商金科字〔2022〕23号",
+            section_path="第三章 薪资构成",
+            page_start=4,
+            page_end=4,
+            content="正文",
+        ),
+        ParentContext(
+            parent_id="p2",
+            doc_id="legacy_doc",
+            title="内部推荐管理办法",
+            filename="1.内部推荐管理办法.pdf",
+            version="2018版",
+            section_path="第五条",
+            page_start=2,
+            page_end=2,
+            content="正文",
+        ),
+    ]
+    citations = RAGPipeline.build_citations(
+        contexts,
+        storage_path_map={
+            "doc_59295f8fd7a7408f": "doc_59295f8fd7a7408f/15.招商金科薪酬管理办法.pdf",
+        },
+    )
+    assert len(citations) == 2
+    assert citations[0].url.startswith("/static/uploads/doc_59295f8fd7a7408f/15.")
+    assert citations[0].url.endswith("#page=4")
+    assert citations[1].url.startswith("/static/uploads/1.")
+    assert citations[1].url.endswith("#page=2")

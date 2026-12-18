@@ -47,6 +47,7 @@ class ParentContext(BaseModel):
     doc_id: str
     title: str
     filename: str
+    storage_path: str = ""
     version: str
     section_path: str
     page_start: int

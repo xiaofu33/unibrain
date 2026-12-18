@@ -1,10 +1,13 @@
 import os
+import unicodedata
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.api.v1.router import api_router
+from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
 from app.infra.db.session import close_db_engine, init_db_tables
 from app.infra.mq.rocketmq_client import close_rocketmq_producer
@@ -51,6 +54,44 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+
+def _resolve_upload_file(file_path: str) -> Path:
+    """解析上传文件路径：优先精确匹配，未命中时自动在子目录中查找同名文件（兼容历史链接）"""
+    upload_root = Path(settings.UPLOAD_DIR).resolve()
+    clean_rel = file_path.lstrip("/")
+    if not clean_rel:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    candidate = (upload_root / clean_rel).resolve()
+    try:
+        candidate.relative_to(upload_root)
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    if candidate.is_file():
+        return candidate
+
+    # 兼容历史消息或仅传文件名的场景：在 uploads 子目录中按同名文件兜底查找
+    target_name = unicodedata.normalize("NFC", Path(clean_rel).name)
+    matched: list[Path] = []
+    if upload_root.is_dir():
+        for p in upload_root.rglob("*"):
+            if p.is_file() and unicodedata.normalize("NFC", p.name) == target_name:
+                matched.append(p)
+    if matched:
+        # 同名文件存在多个版本时，优先返回最近更新的文件
+        matched.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        return matched[0]
+
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
+@app.api_route("/static/uploads/{file_path:path}", methods=["GET", "HEAD"])
+def serve_uploaded_file(file_path: str):
+    """提供制度原文文件访问，兼容 doc_id 子目录路径与历史纯文件名链接"""
+    target = _resolve_upload_file(file_path)
+    return FileResponse(target)
+
 
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")

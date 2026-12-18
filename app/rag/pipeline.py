@@ -3,6 +3,7 @@ import urllib.parse
 from typing import AsyncIterator, Dict, List, Optional, Tuple
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.infra.db.repositories.document_repo import DocumentRepository
 from app.infra.db.repositories.history_repo import HistoryRepository
 from app.infra.llm.chat_client import ChatModelClient
 from app.infra.llm.rerank_client import RerankClient
@@ -41,6 +42,7 @@ class RAGPipeline:
         context_builder: Optional[ParentContextBuilder] = None,
         chat_client: Optional[ChatModelClient] = None,
         history_repo: Optional[HistoryRepository] = None,
+        doc_repo: Optional[DocumentRepository] = None,
     ):
         self.query_rewriter = query_rewriter or QueryRewriter()
         self.retriever = retriever or HybridRetriever()
@@ -48,6 +50,7 @@ class RAGPipeline:
         self.context_builder = context_builder or ParentContextBuilder()
         self.chat_client = chat_client or ChatModelClient()
         self.history_repo = history_repo or HistoryRepository()
+        self.doc_repo = doc_repo or DocumentRepository()
 
     async def retrieve(
         self,
@@ -138,7 +141,10 @@ class RAGPipeline:
         return trace, assembled_context
 
     @staticmethod
-    def build_citations(parent_contexts: List[ParentContext]) -> List[CitationItem]:
+    def build_citations(
+        parent_contexts: List[ParentContext],
+        storage_path_map: Optional[Dict[str, str]] = None,
+    ) -> List[CitationItem]:
         """构建去重后的强制溯源引用列表"""
         citations: List[CitationItem] = []
         seen = set()
@@ -147,7 +153,9 @@ class RAGPipeline:
             if key in seen:
                 continue
             seen.add(key)
-            safe_name = urllib.parse.quote(ctx.filename)
+            rel_path = (storage_path_map or {}).get(ctx.doc_id) or ctx.storage_path or ctx.filename
+            # 保留目录分隔符 /，仅对路径各段中的中文及特殊字符做 URL 编码
+            safe_path = urllib.parse.quote(rel_path.lstrip("/"), safe="/")
             citations.append(
                 CitationItem(
                     doc_id=ctx.doc_id,
@@ -156,7 +164,7 @@ class RAGPipeline:
                     version=ctx.version,
                     section_path=ctx.section_path,
                     page=ctx.page_start,
-                    url=f"/static/uploads/{safe_name}#page={ctx.page_start}",
+                    url=f"/static/uploads/{safe_path}#page={ctx.page_start}",
                 )
             )
         return citations
@@ -199,9 +207,18 @@ class RAGPipeline:
         ):
             yield delta
 
-        citations = self.build_citations(trace.parent_contexts)
+        doc_ids = list({ctx.doc_id for ctx in trace.parent_contexts if ctx.doc_id})
+        storage_path_map: Dict[str, str] = {}
+        if doc_ids:
+            try:
+                storage_path_map = await self.doc_repo.get_storage_paths_by_doc_ids(doc_ids)
+            except Exception as e:
+                logger.warning("查询文档存储路径失败，回退使用 filename 拼接溯源链接: %s", e)
+
+        citations = self.build_citations(trace.parent_contexts, storage_path_map=storage_path_map)
         if citations:
-            yield "\n\n<hr/>\n**📚 制度原文溯源：**\n"
+            # 使用标准 Markdown 分隔线与空行，避免 <hr/> 触发 CommonMark HTML Block 吞并后续链接
+            yield "\n\n---\n\n**📚 制度原文溯源：**\n\n"
             for c in citations:
                 sec = f" · {c.section_path}" if c.section_path else ""
                 yield f"- [《{c.title}》（{c.version}{sec}，第{c.page}页）]({c.url})\n"

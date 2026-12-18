@@ -99,6 +99,7 @@ class ParentContextBuilder:
                         doc_id=p_row.doc_id,
                         title=meta.get("title") or child.title,
                         filename=meta.get("filename") or child.filename,
+                        storage_path=meta.get("storage_path") or "",
                         version=meta.get("version") or child.version,
                         section_path=p_row.section_path or child.section_path,
                         page_start=p_row.page_start,
