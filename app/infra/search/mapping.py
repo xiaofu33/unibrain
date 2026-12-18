@@ -22,11 +22,13 @@ def build_child_chunk_index_body() -> Dict[str, Any]:
                 "child_id": {"type": "keyword"},
                 "parent_id": {"type": "keyword"},
                 "doc_id": {"type": "keyword"},
+                "doc_group_id": {"type": "keyword"},
                 "org_id": {"type": "keyword"},
                 "parent_index": {"type": "integer"},
                 "child_index": {"type": "integer"},
                 "filename": {"type": "keyword"},
                 "version": {"type": "keyword"},
+                "revision_seq": {"type": "integer"},
                 "status": {"type": "keyword"},
                 "page": {"type": "integer"},
                 "title": {

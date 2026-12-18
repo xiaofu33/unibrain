@@ -82,6 +82,19 @@ class Settings(BaseSettings):
     ENABLE_ADJACENT_PARENT: bool = True
     CONTEXT_COMPRESS_CHAR_LIMIT: int = 35000
 
+    # ── RocketMQ 5.x 异步文档热更新事件总线配置（gRPC Proxy 模式）──
+    ROCKETMQ_ENDPOINTS: str = "localhost:8081"
+    ROCKETMQ_TOPIC: str = "unibrain_doc_events"
+    ROCKETMQ_CONSUMER_GROUP: str = "unibrain_ingestion_group"
+    ROCKETMQ_ACCESS_KEY: str = ""
+    ROCKETMQ_SECRET_KEY: str = ""
+    ROCKETMQ_NAMESPACE: str = ""
+    ROCKETMQ_FIFO_ENABLED: bool = True
+    # POP 消费单次不可见时间（秒），覆盖大文档 MinerU + VLM + Embedding 耗时
+    ROCKETMQ_INVISIBLE_DURATION: int = 300
+    ROCKETMQ_AWAIT_DURATION: int = 20
+    ROCKETMQ_MAX_RETRIES: int = 3
+
     # ── 业务默认值 ──
     UPLOAD_DIR: str = "static/uploads"
     DEFAULT_ORG_ID: str = "default"

@@ -20,19 +20,27 @@ export interface ChatMessage {
   error?: string
 }
 
-/** 制度库文档元数据 */
+/** 制度库文档元数据（含版本链与热更新状态） */
 export interface DocumentInfo {
   doc_id: string
+  doc_group_id?: string
   org_id: string
   title: string
   filename: string
   version: string
+  revision_seq?: number
   effective_date: string
   status: string
+  content_hash?: string
+  supersedes_doc_id?: string | null
+  storage_path?: string
   summary: string
   keywords: string[]
   parent_count: number
   child_count: number
+  version_count?: number
+  created_at?: string
+  updated_at?: string
 }
 
 /** 文档列表接口响应 */
@@ -41,12 +49,55 @@ export interface DocumentListResponse {
   items: DocumentInfo[]
 }
 
-/** 文档上传接口响应 */
-export interface UploadDocumentResponse {
-  message: string
-  chunks_processed: number
-  doc_id?: string
+/** 异步文档热更新任务进度 */
+export interface IngestionTaskInfo {
+  task_id: string
+  event_id: string
+  event_type: "DOC_PUBLISHED" | "DOC_ROLLBACK" | "DOC_DEPRECATED" | string
+  doc_group_id: string
+  doc_id: string
+  filename: string
+  version: string
+  status:
+    | "pending"
+    | "parsing"
+    | "embedding"
+    | "indexing"
+    | "switching"
+    | "completed"
+    | "failed"
+    | string
+  message_id: string
+  retry_count: number
+  error_message: string
+  parent_count: number
+  child_count: number
+  created_at: string
+  updated_at: string
 }
+
+/** 异步发布 / 回滚 / 废止响应 */
+export interface AsyncPublishResponse {
+  message: string
+  task_id: string
+  event_id: string
+  message_id?: string
+  doc_group_id: string
+  doc_id: string
+  revision_seq: number
+  status: string
+  deduplicated?: boolean
+}
+
+/** 同制度系列的历史版本列表响应 */
+export interface DocumentVersionsResponse {
+  doc_group_id: string
+  total: number
+  versions: DocumentInfo[]
+}
+
+/** 兼容旧类型名称 */
+export type UploadDocumentResponse = AsyncPublishResponse
 
 /** 右侧 PDF 原文预览目标 */
 export interface PreviewTarget {

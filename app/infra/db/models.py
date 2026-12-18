@@ -40,28 +40,63 @@ class Message(Base):
 
 
 class DocumentRecord(Base):
-    """制度文档元数据表"""
+    """制度文档版本元数据表（每次审批发布生成独立 doc_id，同制度共享 doc_group_id）"""
 
     __tablename__ = "documents"
 
     doc_id = Column(String(64), primary_key=True)
+    doc_group_id = Column(String(64), nullable=False, default="", index=True)
     org_id = Column(String(64), nullable=False, default="default", index=True)
     title = Column(String(512), nullable=False)
     filename = Column(String(512), nullable=False, index=True)
     version = Column(String(64), nullable=False, default="v1", index=True)
+    revision_seq = Column(Integer, nullable=False, default=1)
     effective_date = Column(String(64), default="")
+    # indexing（影子入库中）/ active（当前生效）/ deprecated（历史归档/已废止）/ failed（入库失败）
     status = Column(String(32), nullable=False, default="active", index=True)
+    content_hash = Column(String(64), default="", index=True)
+    supersedes_doc_id = Column(String(64), nullable=True)
+    storage_path = Column(String(512), default="")
     summary = Column(Text, default="")
     keywords = Column(JSON, default=list)
     parent_count = Column(Integer, default=0)
     child_count = Column(Integer, default=0)
     created_at = Column(DateTime, default=_utcnow)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)
 
     parent_chunks = relationship(
         "ParentChunkModel",
         back_populates="document",
         cascade="all, delete-orphan",
     )
+
+    __table_args__ = (
+        Index("idx_doc_group_rev", "doc_group_id", "revision_seq"),
+    )
+
+
+class IngestionTask(Base):
+    """异步文档热更新任务与 MQ 消费幂等记录表"""
+
+    __tablename__ = "ingestion_tasks"
+
+    task_id = Column(String(64), primary_key=True)
+    event_id = Column(String(64), unique=True, nullable=False, index=True)
+    # DOC_PUBLISHED / DOC_ROLLBACK / DOC_DEPRECATED
+    event_type = Column(String(32), nullable=False, index=True)
+    doc_group_id = Column(String(64), nullable=False, index=True)
+    doc_id = Column(String(64), nullable=False, index=True)
+    filename = Column(String(512), default="")
+    version = Column(String(64), default="v1")
+    # pending / parsing / indexing / switching / completed / failed
+    status = Column(String(32), nullable=False, default="pending", index=True)
+    message_id = Column(String(128), default="")
+    retry_count = Column(Integer, default=0)
+    error_message = Column(Text, default="")
+    parent_count = Column(Integer, default=0)
+    child_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=_utcnow)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
 class ParentChunkModel(Base):

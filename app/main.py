@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1.router import api_router
 from app.core.logging import get_logger, setup_logging
 from app.infra.db.session import close_db_engine, init_db_tables
+from app.infra.mq.rocketmq_client import close_rocketmq_producer
 from app.infra.search.es_client import close_es_client
 from app.infra.search.es_store import ElasticsearchChildStore
 
@@ -28,7 +29,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # 关闭：优雅释放连接池
+    # 关闭：优雅释放连接池与 MQ Producer
+    await close_rocketmq_producer()
     await close_es_client()
     await close_db_engine()
 

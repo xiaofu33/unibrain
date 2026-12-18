@@ -29,12 +29,17 @@ class DocumentMetadata(BaseModel):
     """制度文档结构化与语义元数据"""
 
     doc_id: str
+    doc_group_id: str = ""
     org_id: str = "default"
     title: str
     filename: str
     version: str = "v1"
+    revision_seq: int = 1
     effective_date: str = ""
-    status: str = "active"  # active / deprecated
+    status: str = "active"  # indexing / active / deprecated / failed
+    content_hash: str = ""
+    supersedes_doc_id: Optional[str] = None
+    storage_path: str = ""
     summary: str = ""
     keywords: List[str] = Field(default_factory=list)
 
@@ -69,12 +74,14 @@ class ChildChunkSchema(BaseModel):
     child_id: str
     parent_id: str
     doc_id: str
+    doc_group_id: str = ""
     org_id: str = "default"
     parent_index: int
     child_index: int
     title: str
     filename: str
     version: str = "v1"
+    revision_seq: int = 1
     status: str = "active"
     section_path: str = ""
     page: int = 1

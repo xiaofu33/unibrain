@@ -4,10 +4,12 @@ import {
   MOCK_MESSAGES,
 } from "@/services/mockData"
 import type {
+  AsyncPublishResponse,
   ChatMessage,
   ConversationItem,
   DocumentListResponse,
-  UploadDocumentResponse,
+  DocumentVersionsResponse,
+  IngestionTaskInfo,
 } from "@/types/api"
 
 const API_BASE = "/api/v1"
@@ -18,10 +20,14 @@ function isForceDemoMode(): boolean {
   return new URLSearchParams(window.location.search).get("demo") === "1"
 }
 
-/** 拼接文档原文件预览地址 */
-export function getDocumentPreviewUrl(filename: string): string {
-  const cleanName = filename.trim()
-  return `/static/uploads/${encodeURIComponent(cleanName)}`
+/** 拼接文档原文件预览地址（兼容按 doc_id 隔离的子路径 storage_path） */
+export function getDocumentPreviewUrl(filenameOrPath: string): string {
+  const cleanPath = filenameOrPath.trim().replace(/^\/+/, "")
+  const encoded = cleanPath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/")
+  return `/static/uploads/${encoded}`
 }
 
 /** 获取历史会话列表（支持 ?demo=1 或空数据/离线时回退示例会话） */
@@ -156,23 +162,99 @@ export async function listDocuments(): Promise<DocumentListResponse> {
   }
 }
 
-/** 上传新制度文档并触发解析入库 */
-export async function uploadDocument(
-  file: File
-): Promise<UploadDocumentResponse> {
+export interface PublishDocumentOptions {
+  docGroupId?: string
+  version?: string
+  effectiveDate?: string
+  orgId?: string
+}
+
+/** 异步发布新制度文档或为已有制度发布新版本（投递 RocketMQ 顺序队列） */
+export async function publishDocument(
+  file: File,
+  options?: PublishDocumentOptions
+): Promise<AsyncPublishResponse> {
   const formData = new FormData()
   formData.append("file", file)
+  if (options?.docGroupId) formData.append("doc_group_id", options.docGroupId)
+  if (options?.version) formData.append("version", options.version)
+  if (options?.effectiveDate) formData.append("effective_date", options.effectiveDate)
+  if (options?.orgId) formData.append("org_id", options.orgId)
 
-  const res = await fetch(`${API_BASE}/documents/upload`, {
+  const res = await fetch(`${API_BASE}/documents/publish`, {
     method: "POST",
     body: formData,
   })
 
-  const data = (await res.json()) as UploadDocumentResponse & {
+  const data = (await res.json()) as AsyncPublishResponse & {
     detail?: string
   }
   if (!res.ok) {
-    throw new Error(data.detail || `上传失败 (${res.status})`)
+    throw new Error(data.detail || `发布失败 (${res.status})`)
+  }
+  return data
+}
+
+/** 兼容旧函数名 */
+export const uploadDocument = publishDocument
+
+/** 查询近期异步热更新任务列表 */
+export async function listIngestionTasks(
+  limit = 15
+): Promise<IngestionTaskInfo[]> {
+  if (isForceDemoMode()) return []
+  try {
+    const res = await fetch(`${API_BASE}/documents/tasks?limit=${limit}`)
+    if (!res.ok) return []
+    const data = (await res.json()) as { tasks?: IngestionTaskInfo[] }
+    return data.tasks ?? []
+  } catch {
+    return []
+  }
+}
+
+/** 查询同一制度系列的完整历史版本线 */
+export async function getDocumentVersions(
+  docGroupId: string
+): Promise<DocumentVersionsResponse> {
+  const res = await fetch(
+    `${API_BASE}/documents/groups/${encodeURIComponent(docGroupId)}/versions`
+  )
+  const data = (await res.json()) as DocumentVersionsResponse & {
+    detail?: string
+  }
+  if (!res.ok) {
+    throw new Error(data.detail || `获取版本历史失败 (${res.status})`)
+  }
+  return data
+}
+
+/** 投递秒级回滚事件，将指定历史版本切回生效状态 */
+export async function rollbackDocumentVersion(
+  docId: string
+): Promise<AsyncPublishResponse> {
+  const res = await fetch(
+    `${API_BASE}/documents/${encodeURIComponent(docId)}/rollback`,
+    { method: "POST" }
+  )
+  const data = (await res.json()) as AsyncPublishResponse & { detail?: string }
+  if (!res.ok) {
+    throw new Error(data.detail || `回滚失败 (${res.status})`)
+  }
+  return data
+}
+
+/** 投递废止事件，保留历史记录并从在线检索下架 */
+export async function deprecateDocumentVersion(
+  docId: string
+): Promise<AsyncPublishResponse> {
+  const res = await fetch(
+    `${API_BASE}/documents/${encodeURIComponent(docId)}/deprecate`,
+    { method: "POST" }
+  )
+  const data = (await res.json()) as AsyncPublishResponse & { detail?: string }
+  if (!res.ok) {
+    throw new Error(data.detail || `废止失败 (${res.status})`)
   }
   return data
 }

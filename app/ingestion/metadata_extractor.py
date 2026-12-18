@@ -37,6 +37,12 @@ class MetadataExtractor:
         version: Optional[str] = None,
         effective_date: Optional[str] = None,
         status: str = "active",
+        doc_id: Optional[str] = None,
+        doc_group_id: Optional[str] = None,
+        revision_seq: int = 1,
+        content_hash: str = "",
+        supersedes_doc_id: Optional[str] = None,
+        storage_path: str = "",
     ) -> DocumentMetadata:
         filename = doc.filename
         stem = Path(filename).stem
@@ -70,14 +76,22 @@ class MetadataExtractor:
         if not keywords:
             keywords = [title[:12]]
 
+        resolved_doc_id = (doc_id or "").strip() or self.build_doc_id(filename, org_id)
+        resolved_group_id = (doc_group_id or "").strip() or resolved_doc_id
+
         return DocumentMetadata(
-            doc_id=self.build_doc_id(filename, org_id),
+            doc_id=resolved_doc_id,
+            doc_group_id=resolved_group_id,
             org_id=org_id,
             title=title,
             filename=filename,
             version=resolved_version,
+            revision_seq=revision_seq,
             effective_date=resolved_date,
             status=status,
+            content_hash=content_hash,
+            supersedes_doc_id=supersedes_doc_id,
+            storage_path=storage_path or filename,
             summary=summary,
             keywords=keywords[:8],
         )

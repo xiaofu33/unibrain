@@ -1,5 +1,5 @@
 services:
-  # 后端 API 服务
+  # 后端 API 服务（含模拟 SpringBoot 审核发布触发端）
   app:
     build: .
     container_name: unibrain-app
@@ -12,13 +12,40 @@ services:
       # 覆盖 .env 中的 localhost 地址为 Docker 内部服务名
       - POSTGRES_HOST=db
       - ES_URL=http://es:9200
+      - ROCKETMQ_ENDPOINTS=rmqbroker:8081
+    volumes:
+      - uploads_data:/app/static/uploads
     depends_on:
       db:
         condition: service_healthy
       es:
         condition: service_healthy
+      rmqbroker:
+        condition: service_healthy
 
-  # PostgreSQL: 关系型数据库（会话历史、文档元数据、父块原文存储）
+  # 异步文档入库 Worker（消费 RocketMQ 5.x 顺序事件，执行影子入库与蓝绿切换）
+  worker:
+    build: .
+    container_name: unibrain-ingestion-worker
+    restart: always
+    command: ["uv", "run", "python", "-m", "app.workers.ingestion_worker"]
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=db
+      - ES_URL=http://es:9200
+      - ROCKETMQ_ENDPOINTS=rmqbroker:8081
+    volumes:
+      - uploads_data:/app/static/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      es:
+        condition: service_healthy
+      rmqbroker:
+        condition: service_healthy
+
+  # PostgreSQL: 关系型数据库（会话历史、文档版本元数据、异步任务表、父块原文存储）
   db:
     image: postgres:16-alpine
     container_name: unibrain-db
@@ -56,6 +83,67 @@ services:
       timeout: 5s
       retries: 5
 
+  # RocketMQ 5.x NameServer
+  rmqnamesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: unibrain-rmqnamesrv
+    restart: always
+    ports:
+      - "9876:9876"
+    environment:
+      - MAX_POSSIBLE_HEAP=268435456
+    command: sh mqnamesrv
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n 127.0.0.1:9876 >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # RocketMQ 5.x Broker + 内置 Proxy（gRPC 端口 8081，供 Python 5.x SDK 直连）
+  rmqbroker:
+    image: apache/rocketmq:5.3.1
+    container_name: unibrain-rmqbroker
+    user: "0:0"
+    restart: always
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      - NAMESRV_ADDR=rmqnamesrv:9876
+      - MAX_POSSIBLE_HEAP=536870912
+    volumes:
+      - ./rocketmq/broker.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
+      - rmq_store:/home/rocketmq/store
+    command: sh mqbroker -n rmqnamesrv:9876 -c /home/rocketmq/rocketmq-5.3.1/conf/broker.conf --enable-proxy
+    depends_on:
+      rmqnamesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n rmqnamesrv:9876 | grep -q broker-a"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 一次性初始化 FIFO 顺序主题与消费组（支持按 doc_group_id 严格顺序消费）
+  rmq-init:
+    image: apache/rocketmq:5.3.1
+    container_name: unibrain-rmq-init
+    depends_on:
+      rmqbroker:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        sh mqadmin updateTopic -n rmqnamesrv:9876 -b rmqbroker:10911 -t unibrain_doc_events -a +message.type=FIFO && \
+        sh mqadmin updateSubGroup -n rmqnamesrv:9876 -b rmqbroker:10911 -g unibrain_ingestion_group -o true && \
+        echo "RocketMQ FIFO Topic 与消费组初始化完成"
+
 volumes:
   postgres_data:
   es_data:
+  rmq_store:
+  uploads_data:
