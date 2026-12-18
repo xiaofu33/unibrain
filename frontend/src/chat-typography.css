@@ -1,0 +1,307 @@
+/* ==========================================================================
+   对话排版色彩与质感 Token（拒绝纯黑 #000000 与纯白 #FFFFFF）
+   深浅色严格绑定项目现有的 .dark 类切换机制
+   ========================================================================== */
+:root {
+  --chat-text-primary: #404040;
+  --chat-text-strong: #111111;
+  --chat-text-secondary: #737373;
+  --chat-border: rgba(0, 0, 0, 0.1);
+  --chat-inline-code-bg: #ececec;
+  --chat-code-block-bg: #f9f9f9;
+  --chat-code-header-bg: #f0f0f0;
+  --chat-user-bubble-bg: #f4f4f4;
+  --chat-link: #0969da;
+}
+
+.dark {
+  --chat-text-primary: #d4d4d4;
+  --chat-text-strong: #f5f5f5;
+  --chat-text-secondary: #a3a3a3;
+  --chat-border: rgba(255, 255, 255, 0.12);
+  --chat-inline-code-bg: #2f2f2f;
+  --chat-code-block-bg: #171717;
+  --chat-code-header-bg: #212121;
+  --chat-user-bubble-bg: #2f2f2f;
+  --chat-link: #6cb6ff;
+}
+
+/* ==========================================================================
+   全局字形平滑渲染
+   ========================================================================== */
+html,
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   AI 回复正文排版容器（.chat-prose — 唯一排版权威）
+   ========================================================================== */
+.chat-prose {
+  width: 100%;
+  max-width: 48rem; /* 768px 黄金阅读列宽 */
+  color: var(--chat-text-primary);
+  font-size: 1rem; /* 16px */
+  line-height: 1.75; /* 28px 中文呼吸行高 */
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .chat-prose {
+    font-size: 0.9375rem; /* 移动端微调 15px */
+  }
+}
+
+/* 清除容器首尾多余外边距 */
+.chat-prose > :first-child {
+  margin-top: 0;
+}
+
+.chat-prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* 段落：1.1em (~17.6px) 保证与 1.75 行高形成清晰段落节奏 */
+.chat-prose p {
+  margin: 1.1em 0;
+}
+
+/* 强调字重严格限制在 600，杜绝 700 黑块 */
+.chat-prose strong,
+.chat-prose b {
+  font-weight: 600;
+  color: var(--chat-text-strong);
+}
+
+/* 非对称标题层级（上大下小，建立视觉归属感） */
+.chat-prose h1,
+.chat-prose h2,
+.chat-prose h3,
+.chat-prose h4 {
+  font-weight: 600;
+  color: var(--chat-text-strong);
+}
+
+.chat-prose h1 {
+  font-size: 1.5em; /* 24px */
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin-top: 1.6em;
+  margin-bottom: 0.6em;
+}
+
+.chat-prose h2 {
+  font-size: 1.25em; /* 20px */
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.chat-prose h3 {
+  font-size: 1.125em; /* 18px */
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin-top: 1.25em;
+  margin-bottom: 0.4em;
+}
+
+.chat-prose h4 {
+  font-size: 1em; /* 16px */
+  line-height: 1.5;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
+}
+
+/* 标题紧跟正文段落时，消除段落上边距叠加，保持紧凑归属感 */
+.chat-prose :is(h1, h2, h3, h4) + p {
+  margin-top: 0;
+}
+
+/* 列表（兼容紧凑列表与 Markdown 松散列表 li > p） */
+.chat-prose ul,
+.chat-prose ol {
+  margin: 1em 0;
+  padding-left: 1.5em;
+}
+
+.chat-prose ul {
+  list-style-type: disc;
+}
+
+.chat-prose ul ul {
+  list-style-type: circle;
+}
+
+.chat-prose ul ul ul {
+  list-style-type: square;
+}
+
+.chat-prose ol {
+  list-style-type: decimal;
+}
+
+.chat-prose li {
+  margin: 0.4em 0;
+  padding-left: 0.2em;
+}
+
+.chat-prose li::marker {
+  color: var(--chat-text-secondary);
+  font-weight: 400;
+}
+
+.chat-prose li > p {
+  margin: 0.35em 0;
+}
+
+.chat-prose li > p:first-child {
+  margin-top: 0;
+}
+
+.chat-prose li > p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-prose li > :is(ul, ol) {
+  margin: 0.35em 0;
+}
+
+/* 行内代码：视觉等高缩放 + 柔和底色 + 清理反引号伪元素 */
+.chat-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-weight: 500;
+  padding: 0.15em 0.38em;
+  border-radius: 6px;
+  background-color: var(--chat-inline-code-bg);
+  color: var(--chat-text-strong);
+}
+
+.chat-prose code::before,
+.chat-prose code::after {
+  content: none;
+}
+
+/* 代码块：独立卡片视觉 + 隔离行内代码样式 */
+.chat-prose pre {
+  margin: 1.25em 0;
+  padding: 1rem;
+  border-radius: 12px;
+  background-color: var(--chat-code-block-bg);
+  border: 1px solid var(--chat-border);
+  overflow-x: auto;
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.6;
+}
+
+/* 适配带顶栏的 prompt-kit CodeBlock 卡片：消除内部 pre 的重复外边距、边框与底色 */
+.chat-prose .chat-code-block pre {
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent !important;
+}
+
+.chat-prose pre code {
+  font-family: var(--font-mono);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 400;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+/* 引用块：细竖线 + 次级灰 + 禁用斜体（避免中文斜体发虚） */
+.chat-prose blockquote {
+  margin: 1.25em 0;
+  padding: 0.15em 0 0.15em 1em;
+  border-left: 3px solid var(--chat-border);
+  color: var(--chat-text-secondary);
+  font-style: normal;
+}
+
+.chat-prose blockquote > p:first-child {
+  margin-top: 0;
+}
+
+.chat-prose blockquote > p:last-child {
+  margin-bottom: 0;
+}
+
+/* 表格：去左右竖线，仅保留极简水平分隔线；组件层外层包裹 overflow-x-auto 容器 */
+.chat-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25em 0;
+  font-size: 0.925em;
+  line-height: 1.55;
+}
+
+.chat-prose th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--chat-text-strong);
+  padding: 0.55em 0.8em;
+  border-bottom: 1px solid var(--chat-border);
+  border-left: none;
+  border-right: none;
+}
+
+.chat-prose td {
+  padding: 0.55em 0.8em;
+  border-bottom: 1px solid var(--chat-border);
+  border-left: none;
+  border-right: none;
+  vertical-align: top;
+}
+
+.chat-prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* 分割线：充足留白 */
+.chat-prose hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--chat-border);
+}
+
+/* 链接：克制色彩 + 下划线偏移留白 */
+.chat-prose a {
+  color: var(--chat-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: text-decoration-color 150ms ease;
+}
+
+.chat-prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ==========================================================================
+   用户消息气泡（独立于 .chat-prose，形成角色视觉反差）
+   ========================================================================== */
+.chat-user-bubble {
+  max-width: 70%;
+  margin-left: auto;
+  padding: 0.625rem 1rem;
+  border-radius: 1.25rem;
+  background-color: var(--chat-user-bubble-bg);
+  color: var(--chat-text-primary);
+  font-size: 1rem;
+  line-height: 1.55;
+  font-weight: 400;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

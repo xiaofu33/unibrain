@@ -1,5 +1,5 @@
+import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
-import { useTheme } from "next-themes"
 import React, { useEffect, useState } from "react"
 import { codeToHtml } from "shiki"
 
@@ -12,8 +12,7 @@ function CodeBlock({ children, className, ...props }: CodeBlockProps) {
   return (
     <div
       className={cn(
-        "not-prose my-3 flex w-full flex-col overflow-clip border",
-        "border-border bg-card text-card-foreground rounded-xl",
+        "chat-code-block my-[1.25em] flex w-full flex-col overflow-clip rounded-[12px] border border-(--chat-border) bg-(--chat-code-block-bg) text-card-foreground",
         className
       )}
       {...props}
@@ -78,7 +77,7 @@ function CodeBlockCode({
   }, [code, language, activeTheme])
 
   const classNames = cn(
-    "w-full overflow-x-auto text-[13px] [&>pre]:!m-0 [&>pre]:!border-0 [&>pre]:!rounded-none [&>pre]:px-4 [&>pre]:py-3.5",
+    "w-full overflow-x-auto text-[0.875rem] leading-[1.6]",
     className
   )
 
@@ -90,7 +89,7 @@ function CodeBlockCode({
     />
   ) : (
     <div className={classNames} {...props}>
-      <pre className="m-0 border-0 px-4 py-3.5">
+      <pre>
         <code>{code}</code>
       </pre>
     </div>

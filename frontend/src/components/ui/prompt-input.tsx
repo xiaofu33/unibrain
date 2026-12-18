@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import React, {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -116,6 +117,12 @@ function PromptInputTextarea({
   const adjustHeight = (el: HTMLTextAreaElement | null) => {
     if (!el || disableAutosize) return
 
+    // 空内容时清除内联高度，避免分屏挂载首帧窄宽将 placeholder 折行并锁死高度
+    if (!el.value) {
+      el.style.height = ""
+      return
+    }
+
     el.style.height = "auto"
 
     if (typeof maxHeight === "number") {
@@ -131,18 +138,28 @@ function PromptInputTextarea({
   }
 
   useLayoutEffect(() => {
-    if (!textareaRef.current || disableAutosize) return
-
-    const el = textareaRef.current
-    el.style.height = "auto"
-
-    if (typeof maxHeight === "number") {
-      el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
-    } else {
-      el.style.height = `min(${el.scrollHeight}px, ${maxHeight})`
-    }
+    adjustHeight(textareaRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, maxHeight, disableAutosize])
+
+  // 监听分屏打开/关闭或拖拽导致的宽度变化，实时重算多行高度
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el || disableAutosize || typeof ResizeObserver === "undefined") return
+
+    let lastWidth = el.clientWidth
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect.width ?? el.clientWidth
+      if (Math.abs(nextWidth - lastWidth) > 0.5) {
+        lastWidth = nextWidth
+        adjustHeight(el)
+      }
+    })
+
+    observer.observe(el)
+    return () => observer.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maxHeight, disableAutosize])
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     adjustHeight(e.target)
@@ -165,7 +182,7 @@ function PromptInputTextarea({
       onChange={handleChange}
       onKeyDown={handleKeyDown}
       className={cn(
-        "text-primary min-h-[44px] w-full resize-none rounded-none border-none bg-transparent px-3 py-2 shadow-none outline-none focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent",
+        "text-primary min-h-[44px] w-full resize-none rounded-none border-none bg-transparent px-3 py-2 shadow-none outline-none [field-sizing:fixed] focus-visible:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent",
         className
       )}
       rows={1}

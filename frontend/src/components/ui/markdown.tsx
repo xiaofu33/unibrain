@@ -1,7 +1,6 @@
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { AppIcon } from "@/components/ui/app-icon"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { marked } from "marked"
 import {
   Children,
@@ -91,7 +90,7 @@ function CodeBlockWithHeader({
 
   return (
     <CodeBlock className={className}>
-      <CodeBlockGroup className="border-b border-border bg-muted/40 px-3.5 py-1.5">
+      <CodeBlockGroup className="border-b border-(--chat-border) bg-(--chat-code-header-bg) px-3.5 py-1.5">
         <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
           {language}
         </span>
@@ -125,13 +124,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
 
     if (isInline) {
       return (
-        <code
-          className={cn(
-            "rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground",
-            className
-          )}
-          {...props}
-        >
+        <code className={className} {...props}>
           {children}
         </code>
       )
@@ -150,6 +143,13 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   },
   pre: function PreComponent({ children }) {
     return <>{children}</>
+  },
+  table: function TableComponent({ children, ...props }) {
+    return (
+      <div className="w-full overflow-x-auto">
+        <table {...props}>{children}</table>
+      </div>
+    )
   },
 }
 

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@plugin "@tailwindcss/typography";
+@import "./chat-typography.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -96,8 +96,11 @@
 }
 
 @theme inline {
-  --font-sans: "Figtree Variable", ui-sans-serif, -apple-system, BlinkMacSystemFont,
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "SF Pro Display", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -149,24 +152,8 @@
 
   body {
     @apply bg-sidebar text-foreground font-sans;
-    -webkit-font-smoothing: auto;
-    -moz-osx-font-smoothing: auto;
     font-optical-sizing: auto;
   }
-
-  .dark body {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-}
-
-/* 对话区 Markdown 排版微调：基于 @tailwindcss/typography (prose)，消除首尾多余留白并适配代码块 */
-.prose-chat > *:first-child {
-  margin-top: 0;
-}
-
-.prose-chat > *:last-child {
-  margin-bottom: 0;
 }
 
 /* Google Gemini 风格流式文字柔和羽化淡入动效（仅作用于新挂载的文本片段） */

@@ -214,7 +214,7 @@ export function MarkdownContent({
         <Markdown
           id={id}
           isStreaming={isStreaming}
-          className="prose prose-neutral dark:prose-invert prose-chat max-w-none text-[15px] leading-[1.75] prose-headings:font-semibold prose-headings:tracking-tight prose-p:leading-[1.75] prose-li:leading-[1.75] prose-a:underline-offset-4 prose-code:before:content-none prose-code:after:content-none prose-pre:bg-transparent prose-pre:p-0"
+          className="chat-prose"
           components={markdownComponents}
         >
           {cleanedMarkdown}
@@ -225,7 +225,7 @@ export function MarkdownContent({
       {citations.length > 0 && (
         <div className="flex flex-col gap-2 pt-1">
           <span className="text-[11.5px] font-medium text-muted-foreground/80">
-            参考来源 · {citations.length} 处制度原文
+            参考来源
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {citations.map((item) => (

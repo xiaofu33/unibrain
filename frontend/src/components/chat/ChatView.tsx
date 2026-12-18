@@ -24,7 +24,6 @@ import {
   Message,
   MessageAction,
   MessageActions,
-  MessageContent,
 } from "@/components/ui/message"
 import { PromptSuggestion } from "@/components/ui/prompt-suggestion"
 import {
@@ -424,7 +423,7 @@ export function ChatView({
       {isEmptyState ? (
         /* 新对话居中态：欢迎语 → 极简原生 PromptInput → PromptSuggestion 快捷建议 → 底部免责提示 */
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[12vh] sm:px-6">
-          <div className="w-full max-w-[740px]">
+          <div className="w-full max-w-3xl">
             <h2 className="mb-7 text-center text-[28px] leading-[36px] font-normal tracking-normal text-foreground">
               Xiaofu，我能帮你做些什么？
             </h2>
@@ -443,12 +442,12 @@ export function ChatView({
                   variant="ghost"
                   size="sm"
                   onClick={() => onSendMessage(item.question)}
-                  className="h-10 justify-start gap-3 rounded-xl px-3 text-[14.5px] font-normal text-foreground/60 hover:bg-accent/60 hover:text-foreground"
+                  className="h-10 justify-start gap-3 rounded-xl px-3 text-[14.5px] font-normal text-foreground/45 hover:bg-accent/60 hover:text-foreground"
                 >
                   <AppIcon
                     icon={item.icon}
                     tone="subtle"
-                    className="size-[17px] text-foreground/40"
+                    className="size-[17px] text-foreground/30"
                   />
                   <span className="truncate">{item.title}</span>
                 </PromptSuggestion>
@@ -493,9 +492,7 @@ export function ChatView({
                     if (msg.sender === "user") {
                       return (
                         <Message key={msg.id} className="justify-end">
-                          <MessageContent className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-[1.7] font-normal text-foreground">
-                            {msg.content}
-                          </MessageContent>
+                          <div className="chat-user-bubble">{msg.content}</div>
                         </Message>
                       )
                     }
