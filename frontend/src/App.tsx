@@ -11,6 +11,7 @@ import {
   getConversationMessages,
   listConversations,
   listDocuments,
+  publishDocument,
   streamChat,
 } from "@/services/api"
 import type {
@@ -18,8 +19,12 @@ import type {
   ChatMessage,
   ConversationItem,
   DocumentInfo,
+  FeedbackRating,
+  MessageFeedback,
   PreviewTarget,
 } from "@/types/api"
+
+const FEEDBACK_STORAGE_KEY = "unibrain:feedback_records"
 
 /** 主工作台壳子（基于 shadcn/ui 原生 SidebarProvider + Sidebar collapsible="icon" + SidebarInset） */
 function AppShell() {
@@ -204,6 +209,95 @@ function AppShell() {
     [activeSessionId, refreshConversations]
   )
 
+  // 在聊天框中直接上传制度文档，触发后端异步解析入库
+  const handleUploadFiles = useCallback(
+    async (files: File[]) => {
+      let successCount = 0
+      for (const file of files) {
+        try {
+          const res = await publishDocument(file)
+          successCount += 1
+          toast.success(
+            res.deduplicated
+              ? `《${file.name}》已在制度库中（版本无变更）`
+              : `已提交《${file.name}》入库解析任务`
+          )
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "上传失败"
+          toast.error(`上传《${file.name}》失败：${msg}`)
+        }
+      }
+      if (successCount > 0) {
+        void refreshDocuments()
+      }
+    },
+    [refreshDocuments]
+  )
+
+  // 重新生成指定 AI 回复（查找其前一条用户提问重新发起问答）
+  const handleRegenerate = useCallback(
+    (aiMessageId: string) => {
+      if (isStreaming) return
+      const aiIdx = messages.findIndex((m) => m.id === aiMessageId)
+      if (aiIdx <= 0) return
+
+      for (let i = aiIdx - 1; i >= 0; i -= 1) {
+        if (messages[i].sender === "user" && messages[i].content.trim()) {
+          void handleSendMessage(messages[i].content)
+          return
+        }
+      }
+    },
+    [isStreaming, messages, handleSendMessage]
+  )
+
+  // 记录单条 AI 回复的赞 / 踩反馈与 Badcase 原因（本地持久化，预留后期评测闭环接口）
+  const handleFeedback = useCallback(
+    (aiMessageId: string, rating: FeedbackRating, reason?: string) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === aiMessageId
+            ? { ...m, feedback: { rating, reason } }
+            : m
+        )
+      )
+
+      const aiIdx = messages.findIndex((m) => m.id === aiMessageId)
+      if (aiIdx === -1) return
+      const aiMsg = messages[aiIdx]
+      let question = ""
+      for (let i = aiIdx - 1; i >= 0; i -= 1) {
+        if (messages[i].sender === "user") {
+          question = messages[i].content
+          break
+        }
+      }
+
+      const record: MessageFeedback = {
+        messageId: aiMessageId,
+        sessionId: activeSessionId,
+        question,
+        answer: aiMsg.content,
+        rating,
+        reason,
+        createdAt: new Date().toISOString(),
+      }
+
+      try {
+        const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY)
+        const list: MessageFeedback[] = raw ? JSON.parse(raw) : []
+        const next = [
+          ...list.filter((item) => item.messageId !== aiMessageId),
+          record,
+        ]
+        localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // 忽略本地存储空间受限等异常
+      }
+    },
+    [activeSessionId, messages]
+  )
+
   // 空对话态不显示重复的「开启新对话」标题，仅在已有会话时展示标题
   const currentSessionTitle = useMemo(() => {
     if (!activeSessionId) return null
@@ -234,6 +328,9 @@ function AppShell() {
             previewTarget={previewTarget}
             onSendMessage={(q) => void handleSendMessage(q)}
             onStopStreaming={handleStopStreaming}
+            onRegenerate={handleRegenerate}
+            onUploadFiles={handleUploadFiles}
+            onFeedback={handleFeedback}
             onOpenPreview={setPreviewTarget}
             onClosePreview={() => setPreviewTarget(null)}
           />

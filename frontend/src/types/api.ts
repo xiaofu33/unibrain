@@ -8,16 +8,38 @@ export interface ConversationItem {
   created_at: string
 }
 
+/** 回答质量反馈类型（用于后期评测闭环与 Badcase 收集） */
+export type FeedbackRating = "up" | "down"
+
+/** 单条消息的评测反馈记录 */
+export interface MessageFeedback {
+  messageId: string
+  sessionId: string | null
+  question: string
+  answer: string
+  rating: FeedbackRating
+  /** 点踩时的结构化 Badcase 原因标签 */
+  reason?: string
+  createdAt: string
+}
+
 /** 对话消息条目 */
 export interface ChatMessage {
   id: string
-  sender: "user" | "ai"
+  sender: "user" | "ai" | "system"
   content: string
   created_at?: string
   /** 是否处于流式输出中 */
   isStreaming?: boolean
   /** 请求异常信息 */
   error?: string
+  /** 系统消息语义类型 */
+  systemVariant?: "action" | "warning" | "error"
+  /** 当前会话内记录的用户反馈态 */
+  feedback?: {
+    rating: FeedbackRating
+    reason?: string
+  }
 }
 
 /** 制度库文档元数据（含版本链与热更新状态） */

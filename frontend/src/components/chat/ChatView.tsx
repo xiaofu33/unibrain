@@ -1,24 +1,38 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import {
-  AlertCircleIcon,
   Award01Icon,
   Calendar03Icon,
   Copy01Icon,
+  RefreshIcon,
   SidebarRightIcon,
-  SparklesIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   Tick02Icon,
   UserCheck01Icon,
   Wifi01Icon,
 } from "@hugeicons/core-free-icons"
 import { AppIcon } from "@/components/ui/app-icon"
 import { toast } from "sonner"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  ChatContainerContent,
+  ChatContainerRoot,
+  ChatContainerScrollAnchor,
+} from "@/components/ui/chat-container"
+import { Loader } from "@/components/ui/loader"
+import {
+  Message,
+  MessageAction,
+  MessageActions,
+  MessageContent,
+} from "@/components/ui/message"
+import { PromptSuggestion } from "@/components/ui/prompt-suggestion"
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable"
+import { ScrollButton } from "@/components/ui/scroll-button"
 import {
   Sheet,
   SheetContent,
@@ -27,11 +41,18 @@ import {
 } from "@/components/ui/sheet"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import { SystemMessage } from "@/components/ui/system-message"
 import { MarkdownContent } from "@/components/chat/MarkdownContent"
 import { PdfPreviewPanel } from "@/components/chat/PdfPreviewPanel"
 import { PromptBar } from "@/components/chat/PromptBar"
-import type { ChatMessage, DocumentInfo, PreviewTarget } from "@/types/api"
+import { useSmoothStream } from "@/hooks/use-smooth-stream"
+import { cn } from "@/lib/utils"
+import type {
+  ChatMessage,
+  DocumentInfo,
+  FeedbackRating,
+  PreviewTarget,
+} from "@/types/api"
 
 interface ChatViewProps {
   sessionTitle: string | null
@@ -42,6 +63,13 @@ interface ChatViewProps {
   previewTarget: PreviewTarget | null
   onSendMessage: (question: string) => void
   onStopStreaming: () => void
+  onRegenerate: (aiMessageId: string) => void
+  onUploadFiles: (files: File[]) => Promise<void>
+  onFeedback: (
+    aiMessageId: string,
+    rating: FeedbackRating,
+    reason?: string
+  ) => void
   onOpenPreview: (target: PreviewTarget) => void
   onClosePreview: () => void
 }
@@ -69,7 +97,237 @@ const QUICK_PROMPTS = [
   },
 ]
 
-/** 极简无框通透聊天主画布（零冗余标签与硬横线，柔和浅灰用户气泡，紧凑底部悬浮输入框） */
+/** 点踩时的结构化 Badcase 归因快捷标签，便于后期评测闭环分析 */
+const BADCASE_REASONS = [
+  "检索遗漏",
+  "引用不准",
+  "回答幻觉",
+  "制度已过时",
+  "表述不清",
+] as const
+
+interface AssistantMessageItemProps {
+  msg: ChatMessage
+  documents: DocumentInfo[]
+  isLastAi: boolean
+  isStreamingGlobal: boolean
+  copiedId: string | null
+  expandedBadcaseId: string | null
+  onCopy: (id: string, text: string) => void
+  onRegenerate: (aiMessageId: string) => void
+  onRate: (msg: ChatMessage, rating: FeedbackRating) => void
+  onSelectBadcaseReason: (msgId: string, reason: string) => void
+  onExpandBadcase: (msgId: string) => void
+  onOpenPreview: (target: PreviewTarget) => void
+}
+
+/** 单条 AI 消息渲染单元：内置 rAF 平滑吐字缓冲队列，互不干扰历史消息 */
+function AssistantMessageItem({
+  msg,
+  documents,
+  isLastAi,
+  isStreamingGlobal,
+  copiedId,
+  expandedBadcaseId,
+  onCopy,
+  onRegenerate,
+  onRate,
+  onSelectBadcaseReason,
+  onExpandBadcase,
+  onOpenPreview,
+}: AssistantMessageItemProps) {
+  const { displayedText, isRevealing } = useSmoothStream(
+    msg.content,
+    Boolean(msg.isStreaming)
+  )
+
+  const showActions = !isRevealing && !msg.error && Boolean(msg.content)
+  const isDown = msg.feedback?.rating === "down"
+  const isUp = msg.feedback?.rating === "up"
+  const showBadcasePicker = expandedBadcaseId === msg.id && isDown
+
+  return (
+    <Message className="group flex-col">
+      <div className="flex w-full min-w-0 flex-col gap-2">
+        {msg.error ? (
+          <SystemMessage
+            variant="error"
+            fill
+            cta={{
+              label: "重新生成",
+              variant: "outline",
+              onClick: () => onRegenerate(msg.id),
+            }}
+          >
+            回答生成失败：{msg.error}
+          </SystemMessage>
+        ) : isRevealing && !displayedText ? (
+          <div className="py-1.5">
+            <Loader variant="typing" size="md" />
+          </div>
+        ) : (
+          <MarkdownContent
+            id={msg.id}
+            content={displayedText}
+            isStreaming={isRevealing}
+            documents={documents}
+            onOpenPreview={onOpenPreview}
+          />
+        )}
+
+        {/* AI 回复底部操作栏：复制 / 重新生成 / 赞 / 踩（Badcase 闭环） */}
+        {showActions && (
+          <div className="flex flex-col gap-2 pt-0.5">
+            <MessageActions
+              className={cn(
+                "transition-opacity duration-150",
+                isLastAi || isUp || isDown
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100"
+              )}
+            >
+              <MessageAction
+                tooltip={copiedId === msg.id ? "已复制" : "复制回复"}
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="复制回复"
+                  onClick={() => onCopy(msg.id, msg.content)}
+                  className={cn(
+                    "rounded-lg text-muted-foreground hover:text-foreground",
+                    copiedId === msg.id && "text-foreground"
+                  )}
+                >
+                  <AppIcon
+                    icon={Copy01Icon}
+                    altIcon={Tick02Icon}
+                    showAlt={copiedId === msg.id}
+                    tone={copiedId === msg.id ? "strong" : "subtle"}
+                    className="size-3.5"
+                  />
+                </Button>
+              </MessageAction>
+
+              <MessageAction tooltip="重新生成">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="重新生成"
+                  disabled={isStreamingGlobal}
+                  onClick={() => onRegenerate(msg.id)}
+                  className="rounded-lg text-muted-foreground hover:text-foreground"
+                >
+                  <AppIcon
+                    icon={RefreshIcon}
+                    tone="subtle"
+                    className="size-3.5"
+                  />
+                </Button>
+              </MessageAction>
+
+              <MessageAction tooltip="回答有帮助">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="回答有帮助"
+                  aria-pressed={isUp}
+                  onClick={() => onRate(msg, "up")}
+                  className={cn(
+                    "rounded-lg text-muted-foreground hover:text-foreground",
+                    isUp && "bg-accent text-foreground"
+                  )}
+                >
+                  <AppIcon
+                    icon={ThumbsUpIcon}
+                    tone={isUp ? "strong" : "subtle"}
+                    className="size-3.5"
+                  />
+                </Button>
+              </MessageAction>
+
+              <MessageAction
+                tooltip={
+                  msg.feedback?.reason
+                    ? `已标记 Badcase：${msg.feedback.reason}`
+                    : "回答有问题（记录 Badcase）"
+                }
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="记录 Badcase"
+                  aria-pressed={isDown}
+                  onClick={() => onRate(msg, "down")}
+                  className={cn(
+                    "rounded-lg text-muted-foreground hover:text-foreground",
+                    isDown &&
+                      "bg-destructive/10 text-destructive hover:text-destructive"
+                  )}
+                >
+                  <AppIcon
+                    icon={ThumbsDownIcon}
+                    tone={isDown ? "strong" : "subtle"}
+                    className="size-3.5"
+                  />
+                </Button>
+              </MessageAction>
+
+              {isDown && msg.feedback?.reason && !showBadcasePicker && (
+                <button
+                  type="button"
+                  onClick={() => onExpandBadcase(msg.id)}
+                  className="ml-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive transition-colors hover:bg-destructive/15"
+                >
+                  {msg.feedback.reason}
+                </button>
+              )}
+            </MessageActions>
+
+            {/* 点踩后展开的轻量化 Badcase 归因标签条 */}
+            {showBadcasePicker && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-3 py-2">
+                <span className="text-xs text-muted-foreground">
+                  问题类型：
+                </span>
+                {BADCASE_REASONS.map((reason) => {
+                  const active = msg.feedback?.reason === reason
+                  return (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => onSelectBadcaseReason(msg.id, reason)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                        active
+                          ? "border-destructive/40 bg-destructive/10 text-destructive"
+                          : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                      )}
+                    >
+                      {reason}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Message>
+  )
+}
+
+/**
+ * 基于 prompt-kit 全套原语构建的企业制度问答主画布：
+ * - ChatContainer + ScrollButton：流式贴底跟随、上滑自由浏览、悬浮回到底部
+ * - Message + MessageActions：统一气泡排版与复制/重新生成/赞踩 Badcase 反馈闭环
+ * - Markdown + Source：分块流式渲染、代码高亮与制度原文悬浮预览胶囊
+ * - PromptInput + PromptSuggestion：极简原生输入框（支持上传制度文件）与快捷提问
+ */
 export function ChatView({
   sessionTitle,
   messages,
@@ -79,27 +337,26 @@ export function ChatView({
   previewTarget,
   onSendMessage,
   onStopStreaming,
+  onRegenerate,
+  onUploadFiles,
+  onFeedback,
   onOpenPreview,
   onClosePreview,
 }: ChatViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [expandedBadcaseId, setExpandedBadcaseId] = useState<string | null>(
+    null
+  )
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
   )
-  const bottomRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)")
     const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
-    setIsDesktop(mq.matches)
     mq.addEventListener("change", onChange)
     return () => mq.removeEventListener("change", onChange)
   }, [])
-
-  // 消息更新或流式输出时平滑滚动到底部
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages])
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -112,16 +369,39 @@ export function ChatView({
     }
   }
 
+  const handleRate = (msg: ChatMessage, rating: FeedbackRating) => {
+    onFeedback(msg.id, rating, rating === "down" ? msg.feedback?.reason : undefined)
+    if (rating === "down") {
+      setExpandedBadcaseId(msg.id)
+      toast.info("已标记为待改进回答，可补充具体原因")
+    } else {
+      setExpandedBadcaseId((curr) => (curr === msg.id ? null : curr))
+      toast.success("感谢反馈，已记录正向样本")
+    }
+  }
+
+  const handleSelectBadcaseReason = (msgId: string, reason: string) => {
+    onFeedback(msgId, "down", reason)
+    setExpandedBadcaseId(null)
+    toast.success(`已记录 Badcase 原因：${reason}`)
+  }
+
   const isEmptyState = !isLoadingMessages && messages.length === 0
+  const lastAiMessageId = [...messages]
+    .reverse()
+    .find((m) => m.sender === "ai")?.id
 
   const chatPane = (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      {/* 极简通透顶栏：无重复面包屑、无右侧 Badge、无底部全宽分割横线 */}
+      {/* 极简通透顶栏 */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="size-8 rounded-lg text-muted-foreground hover:text-foreground md:hidden" />
           {sessionTitle && (
-            <h1 className="truncate text-sm font-normal tracking-normal text-foreground">
+            <h1
+              title={sessionTitle}
+              className="truncate text-sm font-normal tracking-normal text-foreground"
+            >
               {sessionTitle}
             </h1>
           )}
@@ -142,146 +422,135 @@ export function ChatView({
       </header>
 
       {isEmptyState ? (
-        /* 新对话居中态：标题 → 悬浮胶囊输入框 → 极简无框纵向快捷建议 */
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[12vh] sm:px-6">
+        /* 新对话居中态：欢迎语 → 极简原生 PromptInput → PromptSuggestion 快捷建议 → 底部免责提示 */
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[12vh] sm:px-6">
           <div className="w-full max-w-[740px]">
             <h2 className="mb-7 text-center text-[28px] leading-[36px] font-normal tracking-normal text-foreground">
               Xiaofu，我能帮你做些什么？
             </h2>
 
             <PromptBar
-              variant="pill"
-              documents={documents}
               isStreaming={isStreaming}
               onSend={onSendMessage}
               onStopStreaming={onStopStreaming}
+              onUploadFiles={onUploadFiles}
             />
 
-            <div className="mt-4 flex flex-col gap-0.5 px-3.5">
+            <div className="mt-4 flex flex-col gap-1 px-1">
               {QUICK_PROMPTS.map((item) => (
-                <button
+                <PromptSuggestion
                   key={item.title}
-                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => onSendMessage(item.question)}
-                  className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-[14.5px] leading-6 font-normal tracking-normal text-foreground/50 transition-colors hover:bg-accent/50 hover:text-foreground/80"
+                  className="h-10 justify-start gap-3 rounded-xl px-3 text-[14.5px] font-normal text-foreground/60 hover:bg-accent/60 hover:text-foreground"
                 >
                   <AppIcon
                     icon={item.icon}
                     tone="subtle"
-                    className="size-[17px] text-foreground/35 group-hover:text-foreground/60"
+                    className="size-[17px] text-foreground/40"
                   />
                   <span className="truncate">{item.title}</span>
-                </button>
+                </PromptSuggestion>
               ))}
             </div>
           </div>
+
+          <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-[11px] text-muted-foreground/55">
+            回答依据企业制度原文生成，建议点击来源卡片核对条款
+          </p>
         </div>
       ) : (
-        <>
-          {/* 对话消息滚动流 */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-6 py-4">
-              {isLoadingMessages ? (
-                <div className="flex flex-col gap-4 pt-4">
-                  <div className="flex justify-end">
-                    <Skeleton className="h-10 w-56 rounded-2xl" />
+        /* 对话态：全高滚动消息流 + 底部渐变模糊悬浮输入框 */
+        <div className="relative min-h-0 flex-1">
+          <ChatContainerRoot className="relative h-full w-full">
+            <ChatContainerContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-4 pb-36 sm:px-6">
+                {isLoadingMessages ? (
+                  <div className="flex flex-col gap-4 pt-4">
+                    <div className="flex justify-end">
+                      <Skeleton className="h-10 w-56 rounded-2xl" />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-5/6" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-6 pt-1">
-                  {messages.map((msg) => {
+                ) : (
+                  messages.map((msg) => {
+                    if (msg.sender === "system") {
+                      return (
+                        <SystemMessage
+                          key={msg.id}
+                          variant={msg.systemVariant ?? "action"}
+                          fill
+                        >
+                          {msg.content}
+                        </SystemMessage>
+                      )
+                    }
+
                     if (msg.sender === "user") {
                       return (
-                        <div key={msg.id} className="flex justify-end">
-                          {/* 柔和浅灰底 + 深色文字用户气泡，自然轻盈 */}
-                          <div className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-[1.7] font-normal tracking-normal text-foreground">
+                        <Message key={msg.id} className="justify-end">
+                          <MessageContent className="max-w-[78%] rounded-2xl bg-muted px-4 py-2.5 text-[15px] leading-[1.7] font-normal text-foreground">
                             {msg.content}
-                          </div>
-                        </div>
+                          </MessageContent>
+                        </Message>
                       )
                     }
 
                     return (
-                      <div key={msg.id} className="group flex items-start gap-3">
-                        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-foreground">
-                          <AppIcon icon={SparklesIcon} strokeWidth={1.85} className="size-3.5" />
-                        </div>
-
-                        <div className="flex min-w-0 flex-1 flex-col gap-2">
-                          {msg.error ? (
-                            <Alert variant="destructive">
-                              <AppIcon icon={AlertCircleIcon} tone="active" />
-                              <AlertTitle>回答生成失败</AlertTitle>
-                              <AlertDescription>{msg.error}</AlertDescription>
-                            </Alert>
-                          ) : msg.isStreaming && !msg.content ? (
-                            <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
-                              <Spinner />
-                              <span>正在检索制度库…</span>
-                            </div>
-                          ) : (
-                            <MarkdownContent
-                              content={msg.content}
-                              onOpenPreview={onOpenPreview}
-                            />
-                          )}
-
-                          {!msg.isStreaming && !msg.error && msg.content && (
-                            <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => handleCopy(msg.id, msg.content)}
-                                className={`rounded-lg transition-colors ${
-                                  copiedId === msg.id
-                                    ? "text-foreground"
-                                    : "text-muted-foreground hover:text-foreground"
-                                }`}
-                              >
-                                <AppIcon
-                                  icon={Copy01Icon}
-                                  altIcon={Tick02Icon}
-                                  showAlt={copiedId === msg.id}
-                                  tone={copiedId === msg.id ? "strong" : "default"}
-                                  data-icon="inline-start"
-                                />
-                                {copiedId === msg.id ? "已复制" : "复制"}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                      <AssistantMessageItem
+                        key={msg.id}
+                        msg={msg}
+                        documents={documents}
+                        isLastAi={msg.id === lastAiMessageId}
+                        isStreamingGlobal={isStreaming}
+                        copiedId={copiedId}
+                        expandedBadcaseId={expandedBadcaseId}
+                        onCopy={(id, text) => void handleCopy(id, text)}
+                        onRegenerate={onRegenerate}
+                        onRate={handleRate}
+                        onSelectBadcaseReason={handleSelectBadcaseReason}
+                        onExpandBadcase={setExpandedBadcaseId}
+                        onOpenPreview={onOpenPreview}
+                      />
                     )
-                  })}
-                </div>
-              )}
-              <div ref={bottomRef} />
-            </div>
-          </div>
+                  })
+                )}
+              <ChatContainerScrollAnchor />
+            </ChatContainerContent>
 
-          {/* 底部悬浮胶囊输入框 */}
-          <div className="shrink-0 px-4 pt-1 pb-3 sm:px-6">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
+            {/* 离开底部时固定在聊天区右下角（输入框上方右侧）的滚动回底按钮 */}
+            <div className="absolute right-6 bottom-32 z-20">
+              <ScrollButton className="shadow-sm" />
+            </div>
+          </ChatContainerRoot>
+
+          {/* 底部悬浮输入框 + 上边缘强毛玻璃渐变模糊遮罩 */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pt-14 pb-4 sm:px-6">
+            {/* 渐进式强毛玻璃模糊层（顶部透明，快速过渡至高强度虚化） */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 backdrop-blur-xl [mask-image:linear-gradient(to_bottom,transparent_0%,black_32%,black_100%)]"
+            />
+            {/* 轻度底色渐变托底，保留底层文字被强虚化后的通透悬浮质感 */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/85 via-background/40 to-transparent"
+            />
+
+            <div className="pointer-events-auto relative mx-auto w-full max-w-3xl">
               <PromptBar
-                variant="pill"
-                documents={documents}
                 isStreaming={isStreaming}
                 onSend={onSendMessage}
                 onStopStreaming={onStopStreaming}
+                onUploadFiles={onUploadFiles}
               />
-
-              <p className="text-center text-[11px] text-muted-foreground/55">
-                回答依据企业制度原文生成，建议点击引用核对条款
-              </p>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   )

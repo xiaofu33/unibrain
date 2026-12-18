@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -159,81 +160,48 @@
   }
 }
 
-/* AI 回复区 Markdown 语义排版 */
-.prose-chat {
-  @apply text-[15.5px] leading-[1.75] font-normal tracking-normal text-foreground;
+/* 对话区 Markdown 排版微调：基于 @tailwindcss/typography (prose)，消除首尾多余留白并适配代码块 */
+.prose-chat > *:first-child {
+  margin-top: 0;
 }
 
-.prose-chat p {
-  @apply mb-3.5 last:mb-0;
+.prose-chat > *:last-child {
+  margin-bottom: 0;
 }
 
-.prose-chat strong,
-.prose-chat b {
-  @apply font-semibold text-foreground;
+/* Google Gemini 风格流式文字柔和羽化淡入动效（仅作用于新挂载的文本片段） */
+@keyframes gemini-token-reveal {
+  0% {
+    opacity: 0;
+    filter: blur(1.8px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
 }
 
-.prose-chat h1,
-.prose-chat h2,
-.prose-chat h3,
-.prose-chat h4 {
-  @apply mt-4 mb-2 font-medium tracking-normal text-foreground first:mt-0;
+.gemini-reveal-token {
+  animation: gemini-token-reveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.prose-chat h2 {
-  @apply text-[17px] font-semibold tracking-normal;
+@media (prefers-reduced-motion: reduce) {
+  .gemini-reveal-token {
+    animation: none;
+  }
 }
 
-.prose-chat h3 {
-  @apply text-[15.5px] font-semibold tracking-normal;
-}
-
-.prose-chat ul {
-  @apply mb-3.5 list-disc pl-5 flex flex-col gap-1.5;
-}
-
-.prose-chat ol {
-  @apply mb-3.5 list-decimal pl-5 flex flex-col gap-1.5;
-}
-
-.prose-chat blockquote {
-  @apply mb-3 border-l-2 border-border pl-3.5 text-muted-foreground;
-}
-
-.prose-chat code {
-  @apply rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground;
-}
-
-.prose-chat pre {
-  @apply mb-3 overflow-x-auto rounded-lg border border-border bg-muted p-3;
-}
-
-.prose-chat pre code {
-  @apply bg-transparent p-0;
-}
-
-.prose-chat table {
-  @apply mb-3 w-full border-collapse overflow-hidden rounded-lg border border-border text-xs;
-}
-
-.prose-chat thead {
-  @apply bg-muted text-muted-foreground;
-}
-
-.prose-chat th {
-  @apply border-b border-border px-3 py-2 text-left font-medium;
-}
-
-.prose-chat td {
-  @apply border-b border-border px-3 py-2 text-left;
-}
-
-.prose-chat tr:last-child td {
-  @apply border-b-0;
-}
-
-.prose-chat a {
-  @apply underline underline-offset-4 hover:text-primary;
+/* prompt-kit Loader (typing) 跳动动画帧 */
+@keyframes typing {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
 }
 
 /* Beautiful UI 风格的微交互弹出动画 */
@@ -246,4 +214,41 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+/* 全局极简无轨道滚动条（去除原生灰底轨道与边线，深浅色模式自适应） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 16%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(in oklch, var(--foreground) 14%, transparent);
+  transition: background-color 150ms ease;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--foreground) 20%, transparent);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklch, var(--foreground) 32%, transparent);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in oklch, var(--foreground) 42%, transparent);
 }
