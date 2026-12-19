@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="UniBrain 评测驱动的四轮真实迭代闭环">
+  <defs>
+    <pattern id="dot-grid-2" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.8" fill="#2d3142" fill-opacity="0.10" />
+    </pattern>
+    <marker id="arr-m" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
+      <path d="M0,0.5 L9,4 L0,7.5 Z" fill="#4f5d75" />
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
+      <path d="M0,0.5 L9,4 L0,7.5 Z" fill="#bf4520" />
+    </marker>
+  </defs>
+
+  <style>
+    .title { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 21px; fill: #2d3142; font-weight: 600; }
+    .subtitle { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 12px; fill: #5a6580; }
+    .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; letter-spacing: 0.14em; fill: #5a6580; font-weight: 600; }
+    .eyebrow-a { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; letter-spacing: 0.14em; fill: #bf4520; font-weight: 600; }
+    .card-title { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 13px; fill: #2d3142; font-weight: 600; }
+    .body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 11px; fill: #4f5d75; }
+    .metric { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: #2d3142; font-weight: 600; }
+    .metric-a { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: #bf4520; font-weight: 600; }
+  </style>
+
+  <!-- 背景 -->
+  <rect x="0" y="0" width="960" height="400" fill="#f5f5f5" />
+  <rect x="0" y="0" width="960" height="400" fill="url(#dot-grid-2)" />
+
+  <!-- 页眉 -->
+  <text x="36" y="40" class="title">四轮实战迭代：评测如何抓出真问题并拦住退化</text>
+  <text x="36" y="60" class="subtitle">基于 20 份真实入库制度 · 每一轮改动均由 Baseline Diff 或金标校准量化验收</text>
+  <line x1="36" y1="74" x2="924" y2="74" stroke="#bfc0c0" stroke-width="1" />
+
+  <!-- 阶段连线 -->
+  <line x1="236" y1="212" x2="264" y2="212" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr-m)" />
+  <line x1="464" y1="212" x2="492" y2="212" stroke="#bf4520" stroke-width="1.5" marker-end="url(#arr-a)" />
+  <line x1="692" y1="212" x2="720" y2="212" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr-m)" />
+
+  <!-- 卡片 1：数据与越权残留 -->
+  <g>
+    <rect x="36" y="100" width="200" height="228" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.25" />
+    <rect x="48" y="112" width="64" height="15" rx="2" fill="#ececec" />
+    <text x="80" y="123" text-anchor="middle" class="eyebrow">ROUND 01</text>
+    <text x="48" y="148" class="card-title">检索抓出孤儿越权</text>
+    <line x1="48" y1="160" x2="224" y2="160" stroke="#ececec" stroke-width="1" />
+    <text x="48" y="180" class="body">问题：普通权限居然搜出</text>
+    <text x="48" y="196" class="body">高管专属履职待遇文档</text>
+    <text x="48" y="220" class="body">根因：前端早期上传的 4</text>
+    <text x="48" y="236" class="body">份 default 同名副本残留</text>
+    <text x="48" y="260" class="body">动作：清理 94 条重复子块</text>
+    <line x1="48" y1="276" x2="224" y2="276" stroke="#ececec" stroke-width="1" />
+    <text x="48" y="295" class="metric">forbidden_hits: 1 → 0</text>
+    <text x="48" y="313" class="metric">smoke retrieval: 11/11</text>
+  </g>
+
+  <!-- 卡片 2：Prompt 定档优化 -->
+  <g>
+    <rect x="264" y="100" width="200" height="228" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.25" />
+    <rect x="276" y="112" width="64" height="15" rx="2" fill="#ececec" />
+    <text x="308" y="123" text-anchor="middle" class="eyebrow">ROUND 02</text>
+    <text x="276" y="148" class="card-title">边界定档 Prompt 修复</text>
+    <line x1="276" y1="160" x2="452" y2="160" stroke="#ececec" stroke-width="1" />
+    <text x="276" y="180" class="body">问题：T6 升 T7 年限把</text>
+    <text x="276" y="196" class="body">“1年/2年”两档混为一谈</text>
+    <text x="276" y="220" class="body">动作：新增通用“先定档后</text>
+    <text x="276" y="236" class="body">给结论”规则，拒绝特例硬写</text>
+    <text x="276" y="260" class="body">验收：Baseline Diff 0 退化</text>
+    <line x1="276" y1="276" x2="452" y2="276" stroke="#ececec" stroke-width="1" />
+    <text x="276" y="295" class="metric">smoke e2e: 10/11 → 11/11</text>
+    <text x="276" y="313" class="metric">high_risk pass^3: 100%</text>
+  </g>
+
+  <!-- 卡片 3（焦点 1）：pass^3 拦截 Prompt 过载退化 -->
+  <g>
+    <rect x="492" y="100" width="200" height="228" rx="6" fill="#bf4520" fill-opacity="0.06" stroke="#bf4520" stroke-width="1.5" />
+    <rect x="504" y="112" width="76" height="15" rx="2" fill="#bf4520" fill-opacity="0.14" />
+    <text x="542" y="123" text-anchor="middle" class="eyebrow-a">ROUND 03 · GATE</text>
+    <text x="504" y="148" class="card-title">pass^3 拦住过载退化</text>
+    <line x1="504" y1="160" x2="680" y2="160" stroke="#bf4520" stroke-opacity="0.20" stroke-width="1" />
+    <text x="504" y="180" class="body">尝试：为修 1 条改写继续往</text>
+    <text x="504" y="196" class="body">Prompt 塞细粒度职级边界</text>
+    <text x="504" y="220" class="body">暴露：单次仍 11/11，但压测</text>
+    <text x="504" y="236" class="body">牵连 hierarchy 场景波动</text>
+    <text x="504" y="260" class="body">决策：果断回滚，不赌运气</text>
+    <line x1="504" y1="276" x2="680" y2="276" stroke="#bf4520" stroke-opacity="0.20" stroke-width="1" />
+    <text x="504" y="295" class="metric-a">pass^3: 100% → 66.7% ✗</text>
+    <text x="504" y="313" class="metric">rollback → 100% 恢复</text>
+  </g>
+
+  <!-- 卡片 4（焦点 2）：异构校准与 40 题黄金基线 -->
+  <g>
+    <rect x="720" y="100" width="204" height="228" rx="6" fill="#bf4520" fill-opacity="0.06" stroke="#bf4520" stroke-width="1.5" />
+    <rect x="732" y="112" width="84" height="15" rx="2" fill="#bf4520" fill-opacity="0.14" />
+    <text x="774" y="123" text-anchor="middle" class="eyebrow-a">ROUND 04 · SCALE</text>
+    <text x="732" y="148" class="card-title">异构校准与 40 题基线</text>
+    <line x1="732" y1="160" x2="912" y2="160" stroke="#bf4520" stroke-opacity="0.20" stroke-width="1" />
+    <text x="732" y="180" class="body">校准：Qwen2.5-72B 漏检但书</text>
+    <text x="732" y="196" class="body">强化逐条核对后 Kappa 满分</text>
+    <text x="732" y="220" class="body">扩量：40 题暴露 7 处表单书名</text>
+    <text x="732" y="236" class="body">号误杀，补齐上下文原文白名单</text>
+    <text x="732" y="260" class="body">固化：baseline_golden_v1</text>
+    <line x1="732" y1="276" x2="912" y2="276" stroke="#bf4520" stroke-opacity="0.20" stroke-width="1" />
+    <text x="732" y="295" class="metric-a">Judge Kappa: 0.75 → 1.00</text>
+    <text x="732" y="313" class="metric">golden e2e: 80% → 95%</text>
+  </g>
+
+  <!-- 底部汇总条 -->
+  <line x1="36" y1="350" x2="924" y2="350" stroke="#bfc0c0" stroke-width="1" />
+  <text x="36" y="374" class="body">最终 40 题黄金基线：Recall@5 97.2% · 跨文档全覆盖 100% · 禁止文档 0 · 但书与忠实度 100% · 10/11 类场景满贯</text>
+</svg>

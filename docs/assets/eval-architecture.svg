@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-label="UniBrain 离线评测框架架构图">
+  <defs>
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.8" fill="#2d3142" fill-opacity="0.10" />
+    </pattern>
+    <marker id="arrow-muted" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
+      <path d="M0,0.5 L9,4 L0,7.5 Z" fill="#4f5d75" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
+      <path d="M0,0.5 L9,4 L0,7.5 Z" fill="#bf4520" />
+    </marker>
+    <marker id="arrow-link" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto">
+      <path d="M0,0.5 L9,4 L0,7.5 Z" fill="#2e5aa8" />
+    </marker>
+  </defs>
+
+  <style>
+    .title { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 22px; fill: #2d3142; font-weight: 600; }
+    .subtitle { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 12px; fill: #5a6580; }
+    .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; letter-spacing: 0.14em; fill: #5a6580; font-weight: 600; }
+    .eyebrow-accent { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; letter-spacing: 0.14em; fill: #bf4520; font-weight: 600; }
+    .node-name { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 13px; fill: #2d3142; font-weight: 600; }
+    .sublabel { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #4f5d75; }
+    .sub-zh { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; font-size: 10.5px; fill: #4f5d75; }
+    .arrow-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #4f5d75; font-weight: 500; }
+    .zone-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: 0.12em; fill: #5a6580; font-weight: 600; }
+  </style>
+
+  <!-- 画布背景 -->
+  <rect x="0" y="0" width="960" height="520" fill="#f5f5f5" />
+  <rect x="0" y="0" width="960" height="520" fill="url(#dot-grid)" />
+
+  <!-- 页眉 -->
+  <text x="36" y="40" class="title">UniBrain 离线评测框架架构</text>
+  <text x="36" y="60" class="subtitle">同源复用在线 RAGPipeline · 确定性护栏先拦截 · 异构裁判只评 3 项语义红线 · 瀑布流归因与 CI 门禁</text>
+  <line x1="36" y1="74" x2="924" y2="74" stroke="#bfc0c0" stroke-width="1" />
+
+  <!-- 区域容器（先于连线与节点绘制） -->
+  <rect x="36" y="92" width="204" height="360" rx="6" fill="#ececec" fill-opacity="0.55" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" />
+  <text x="48" y="110" class="zone-lbl">01 / INPUT &amp; RUNNER</text>
+
+  <rect x="272" y="92" width="212" height="360" rx="6" fill="#ececec" fill-opacity="0.55" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" />
+  <text x="284" y="110" class="zone-lbl">02 / RAG PIPELINE (APP)</text>
+
+  <rect x="516" y="92" width="204" height="360" rx="6" fill="#ececec" fill-opacity="0.55" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" />
+  <text x="528" y="110" class="zone-lbl">03 / EVALUATORS</text>
+
+  <rect x="752" y="92" width="172" height="360" rx="6" fill="#ececec" fill-opacity="0.55" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" />
+  <text x="764" y="110" class="zone-lbl">04 / GATE &amp; DIFF</text>
+
+  <!-- 正交连接线（全部在节点之前绘制） -->
+  <!-- Dataset -> Runner -->
+  <line x1="138" y1="212" x2="138" y2="260" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+  <!-- Runner -> retrieve() (上路) -->
+  <path d="M 224 292 L 252 292 Q 260 292 260 284 L 260 192 Q 260 184 268 184 L 288 184" fill="none" stroke="#2e5aa8" stroke-width="1.5" marker-end="url(#arrow-link)" />
+  <!-- Runner -> answer_with_trace() (下路) -->
+  <path d="M 224 328 L 252 328 Q 260 328 260 336 L 260 344 Q 260 352 268 352 L 288 352" fill="none" stroke="#bf4520" stroke-width="1.75" marker-end="url(#arrow-accent)" />
+
+  <!-- retrieve() -> Retrieval Eval -->
+  <line x1="468" y1="184" x2="532" y2="184" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+  <!-- answer_with_trace() -> Retrieval Eval (经中间通道) -->
+  <path d="M 468 320 L 492 320 Q 500 320 500 312 L 500 208 Q 500 200 508 200 L 532 200" fill="none" stroke="#4f5d75" stroke-width="1.25" stroke-dasharray="5,4" marker-end="url(#arrow-muted)" />
+  <!-- answer_with_trace() -> Rules Guardrail -->
+  <path d="M 468 340 L 496 340 Q 504 340 504 332 L 504 296 Q 504 288 512 288 L 532 288" fill="none" stroke="#bf4520" stroke-width="1.75" marker-end="url(#arrow-accent)" />
+  <!-- answer_with_trace() -> Semantic Judge -->
+  <path d="M 468 368 L 496 368 Q 504 368 504 376 L 504 388 Q 504 396 512 396 L 532 396" fill="none" stroke="#bf4520" stroke-width="1.75" marker-end="url(#arrow-accent)" />
+
+  <!-- 3 Evaluators -> Report & Gate -->
+  <path d="M 704 184 L 728 184 Q 736 184 736 192 L 736 228 Q 736 236 744 236 L 768 236" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+  <line x1="704" y1="288" x2="768" y2="288" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+  <path d="M 704 396 L 728 396 Q 736 396 736 388 L 736 340 Q 736 332 744 332 L 768 332" fill="none" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+  <!-- 箭头标签（带不透明遮罩） -->
+  <rect x="234" y="218" width="52" height="16" rx="2" fill="#f5f5f5" />
+  <text x="260" y="229" text-anchor="middle" class="arrow-lbl">RETRIEVAL</text>
+
+  <rect x="242" y="356" width="36" height="16" rx="2" fill="#f5f5f5" />
+  <text x="260" y="367" text-anchor="middle" class="arrow-lbl" fill="#bf4520">E2E</text>
+
+  <!-- 01 列节点：Datasets + Runner -->
+  <g>
+    <rect x="52" y="132" width="172" height="80" rx="6" fill="#f5f5f5" />
+    <rect x="52" y="132" width="172" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.25" />
+    <rect x="64" y="142" width="54" height="15" rx="2" fill="#ececec" />
+    <text x="91" y="153" text-anchor="middle" class="eyebrow">JSONL</text>
+    <text x="64" y="176" class="node-name">评测集 (11 类互斥)</text>
+    <text x="64" y="194" class="sublabel">smoke / golden_v1</text>
+  </g>
+
+  <g>
+    <rect x="52" y="264" width="172" height="96" rx="6" fill="#f5f5f5" />
+    <rect x="52" y="264" width="172" height="96" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.25" />
+    <rect x="64" y="274" width="60" height="15" rx="2" fill="#ececec" />
+    <text x="94" y="285" text-anchor="middle" class="eyebrow">RUNNER</text>
+    <text x="64" y="308" class="node-name">eval/runner.py</text>
+    <text x="64" y="326" class="sub-zh">并发执行 · 剧本多轮</text>
+    <text x="64" y="344" class="sublabel">pass^k · paraphrases</text>
+  </g>
+
+  <!-- 02 列节点：retrieve() & answer_with_trace() -->
+  <g>
+    <rect x="288" y="140" width="180" height="88" rx="6" fill="#f5f5f5" />
+    <rect x="288" y="140" width="180" height="88" rx="6" fill="#ffffff" stroke="#2e5aa8" stroke-width="1.25" />
+    <rect x="300" y="150" width="66" height="15" rx="2" fill="#ececec" />
+    <text x="333" y="161" text-anchor="middle" class="eyebrow">READONLY</text>
+    <text x="300" y="184" class="node-name">pipeline.retrieve()</text>
+    <text x="300" y="202" class="sub-zh">ES 混合检索 + Rerank</text>
+    <text x="300" y="217" class="sublabel">零 LLM 成本 · 权限强过滤</text>
+  </g>
+
+  <g>
+    <rect x="288" y="292" width="180" height="112" rx="6" fill="#f5f5f5" />
+    <rect x="288" y="292" width="180" height="112" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.5" />
+    <rect x="300" y="302" width="84" height="15" rx="2" fill="#ececec" />
+    <text x="342" y="313" text-anchor="middle" class="eyebrow">SAME-SOURCE</text>
+    <text x="300" y="336" class="node-name">answer_with_trace()</text>
+    <text x="300" y="355" class="sub-zh">同源复用真实 Prompt 与溯源</text>
+    <text x="300" y="372" class="sublabel">DeepSeek-V3 + PG 父块</text>
+    <text x="300" y="389" class="sublabel">输出 AnswerTraceResult</text>
+  </g>
+
+  <!-- 03 列节点：3 类评估器（2 个核心焦点用珊瑚色） -->
+  <g>
+    <rect x="532" y="140" width="172" height="88" rx="6" fill="#f5f5f5" />
+    <rect x="532" y="140" width="172" height="88" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.25" />
+    <rect x="544" y="150" width="70" height="15" rx="2" fill="#ececec" />
+    <text x="579" y="161" text-anchor="middle" class="eyebrow">RETRIEVAL</text>
+    <text x="544" y="184" class="node-name">检索层评估</text>
+    <text x="544" y="202" class="sublabel">Recall@5 / MRR@5</text>
+    <text x="544" y="217" class="sub-zh">跨文档覆盖 · 禁止文档=0</text>
+  </g>
+
+  <!-- 焦点 1：确定性护栏 -->
+  <g>
+    <rect x="532" y="244" width="172" height="88" rx="6" fill="#f5f5f5" />
+    <rect x="532" y="244" width="172" height="88" rx="6" fill="#bf4520" fill-opacity="0.07" stroke="#bf4520" stroke-width="1.5" />
+    <rect x="544" y="254" width="68" height="15" rx="2" fill="#bf4520" fill-opacity="0.14" />
+    <text x="578" y="265" text-anchor="middle" class="eyebrow-accent">GUARDRAIL</text>
+    <text x="544" y="288" class="node-name">4 项确定性护栏</text>
+    <text x="544" y="306" class="sub-zh">越权/废止 · PII 脱敏</text>
+    <text x="544" y="321" class="sub-zh">引用闭合 · 拒答状态匹配</text>
+  </g>
+
+  <!-- 焦点 2：异构语义裁判 -->
+  <g>
+    <rect x="532" y="348" width="172" height="92" rx="6" fill="#f5f5f5" />
+    <rect x="532" y="348" width="172" height="92" rx="6" fill="#bf4520" fill-opacity="0.07" stroke="#bf4520" stroke-width="1.5" />
+    <rect x="544" y="358" width="82" height="15" rx="2" fill="#bf4520" fill-opacity="0.14" />
+    <text x="585" y="369" text-anchor="middle" class="eyebrow-accent">JUDGE (K=1.0)</text>
+    <text x="544" y="392" class="node-name">异构语义红线裁判</text>
+    <text x="544" y="410" class="sublabel">Qwen2.5-72B-Instruct</text>
+    <text x="544" y="426" class="sub-zh">核心事实 · 但书 · 忠实度</text>
+  </g>
+
+  <!-- 04 列节点：Report & Quality Gate -->
+  <g>
+    <rect x="768" y="204" width="144" height="168" rx="6" fill="#f5f5f5" />
+    <rect x="768" y="204" width="144" height="168" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1.5" />
+    <rect x="780" y="216" width="66" height="15" rx="2" fill="#ececec" />
+    <text x="813" y="227" text-anchor="middle" class="eyebrow">REPORTER</text>
+    <text x="780" y="250" class="node-name">归因与 CI 门禁</text>
+    <line x1="780" y1="262" x2="900" y2="262" stroke="#ececec" stroke-width="1" />
+    <text x="780" y="280" class="sub-zh">1. 5 级瀑布流根因</text>
+    <text x="780" y="298" class="sub-zh">2. Baseline Diff</text>
+    <text x="780" y="316" class="sub-zh">3. 11 类分场景拆解</text>
+    <line x1="780" y1="328" x2="900" y2="328" stroke="#ececec" stroke-width="1" />
+    <text x="780" y="346" class="sublabel">exit 0 : PASS</text>
+    <text x="780" y="361" class="sublabel" fill="#bf4520">exit 1 : BLOCKED</text>
+  </g>
+
+  <!-- 底部图例 -->
+  <line x1="36" y1="472" x2="924" y2="472" stroke="#bfc0c0" stroke-width="1" />
+  <rect x="36" y="486" width="12" height="12" rx="2" fill="#bf4520" fill-opacity="0.14" stroke="#bf4520" stroke-width="1.2" />
+  <text x="56" y="496" class="sub-zh">红线一票否决核心环节（确定性护栏 + 异构裁判）</text>
+  <line x1="340" y1="492" x2="368" y2="492" stroke="#2e5aa8" stroke-width="1.5" marker-end="url(#arrow-link)" />
+  <text x="376" y="496" class="sub-zh">零成本检索快速通道</text>
+  <line x1="516" y1="492" x2="544" y2="492" stroke="#4f5d75" stroke-width="1.25" stroke-dasharray="4,3" />
+  <text x="552" y="496" class="sub-zh">旁路复用检索指标</text>
+  <text x="924" y="496" text-anchor="end" class="sublabel">scripts/calibrate_judge.py 独立校准</text>
+</svg>
