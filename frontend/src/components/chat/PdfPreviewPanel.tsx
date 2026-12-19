@@ -49,6 +49,8 @@ const PDF_DOCUMENT_OPTIONS = {
   cMapUrl: "/assets/pdfjs/cmaps/",
   cMapPacked: true,
   standardFontDataUrl: "/assets/pdfjs/standard_fonts/",
+  // pdfjs-dist 6.x 的 CCITTFaxDecode / JBIG2 / OpenJPEG 解码器依赖本地 wasm 资源
+  wasmUrl: "/assets/pdfjs/wasm/",
 } as const
 
 const MIN_SCALE = 0.65

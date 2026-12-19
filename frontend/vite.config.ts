@@ -14,7 +14,7 @@ const PDFJS_ASSETS_PREFIX = "/assets/pdfjs/"
 function pdfjsStaticAssetsPlugin(): Plugin {
   const rootDir = import.meta.dirname
   const pdfjsDir = resolve(rootDir, "node_modules/pdfjs-dist")
-  const assetFolders = ["cmaps", "standard_fonts"] as const
+  const assetFolders = ["cmaps", "standard_fonts", "wasm"] as const
 
   return {
     name: "pdfjs-static-assets",
@@ -47,11 +47,15 @@ function pdfjsStaticAssetsPlugin(): Plugin {
 
         const ext = extname(targetFile).toLowerCase()
         const contentType =
-          ext === ".bcmap" || ext === ".pfb"
-            ? "application/octet-stream"
-            : ext === ".ttf"
-              ? "font/ttf"
-              : "application/octet-stream"
+          ext === ".wasm"
+            ? "application/wasm"
+            : ext === ".js"
+              ? "application/javascript"
+              : ext === ".bcmap" || ext === ".pfb"
+                ? "application/octet-stream"
+                : ext === ".ttf"
+                  ? "font/ttf"
+                  : "application/octet-stream"
 
         res.setHeader("Content-Type", contentType)
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable")
