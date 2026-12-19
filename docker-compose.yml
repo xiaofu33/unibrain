@@ -91,7 +91,8 @@ services:
     ports:
       - "9876:9876"
     environment:
-      - MAX_POSSIBLE_HEAP=268435456
+      # 覆盖 RocketMQ 5.x 默认的 1g 堆内存配置（MAX_POSSIBLE_HEAP 在 5.3.1 脚本中不生效）
+      - JAVA_OPT_EXT=-Xms128m -Xmx256m -Xmn128m
     command: sh mqnamesrv
     healthcheck:
       test: ["CMD-SHELL", "sh mqadmin clusterList -n 127.0.0.1:9876 >/dev/null 2>&1 || exit 1"]
@@ -113,7 +114,8 @@ services:
       - "8081:8081"
     environment:
       - NAMESRV_ADDR=rmqnamesrv:9876
-      - MAX_POSSIBLE_HEAP=536870912
+      # 覆盖默认的 2g 堆内存与 AlwaysPreTouch 预分配，适配本地开发环境
+      - JAVA_OPT_EXT=-Xms256m -Xmx512m -Xmn128m -XX:MaxDirectMemorySize=256m -XX:-AlwaysPreTouch
     volumes:
       - ./rocketmq/broker.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
       - rmq_store:/home/rocketmq/store
