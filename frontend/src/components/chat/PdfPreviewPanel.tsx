@@ -340,7 +340,7 @@ function PdfPageCard({
       {!isCanvasVisible && (
         <div
           style={{ height: estimatedHeight }}
-          className="flex flex-col gap-4 bg-white p-8 dark:bg-zinc-900/95"
+          className="flex flex-col gap-4 bg-white p-8 dark:bg-neutral-900/95"
         >
           <Skeleton className="h-5 w-2/5 rounded-md bg-black/[0.06] dark:bg-white/[0.08]" />
           <div className="mt-2 flex flex-col gap-2.5">
@@ -837,11 +837,11 @@ export function PdfPreviewPanel({
   )
 
   return (
-    <div className="relative flex h-full min-w-0 flex-col overflow-hidden border-l border-neutral-200/60 bg-[#F7F7F8] dark:border-white/[0.08] dark:bg-[oklch(0.155_0.003_285.823)]">
-      {/* 视口最顶缘极克制的纯色透明羽化（防文字硬切，不压暗、不模糊正文） */}
+    <div className="relative flex h-full min-w-0 flex-col overflow-hidden border-l border-black/[0.06] bg-pdf-canvas dark:border-white/[0.06]">
+      {/* 视口最顶缘极薄纯色渐变遮罩（24px，仅化掉滚出纸张的硬切边，不盖住正文与玻璃透光） */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-[#F7F7F8]/85 via-[#F7F7F8]/35 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/85 dark:via-[oklch(0.155_0.003_285.823)]/35"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-pdf-canvas via-pdf-canvas/80 to-transparent"
       />
 
       {/* 顶部悬浮区：左上纯 CSS 镜面玻璃引用切换胶囊 + 右上圆形镜面玻璃关闭键 */}
@@ -1155,7 +1155,7 @@ export function PdfPreviewPanel({
                         width: renderedPageWidth,
                         height: Math.round(renderedPageWidth * aspectRatio),
                       }}
-                      className="mx-auto flex flex-col gap-4 rounded-xl bg-white p-8 ring-1 ring-black/[0.06] dark:bg-zinc-900/95 dark:ring-white/[0.08]"
+                      className="mx-auto flex flex-col gap-4 rounded-xl bg-white p-8 ring-1 ring-black/[0.06] dark:bg-neutral-900/95 dark:ring-white/[0.08]"
                     >
                       <Skeleton className="h-5 w-2/5 rounded-md bg-black/[0.06] dark:bg-white/[0.08]" />
                       <div className="mt-2 flex flex-col gap-2.5">
@@ -1216,7 +1216,7 @@ export function PdfPreviewPanel({
       {target && effectiveViewMode === "pdf" && !loadError && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-[#F7F7F8]/75 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/75"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-pdf-canvas/75 to-transparent"
         />
       )}
 

@@ -697,6 +697,11 @@ export function ChatView({
             />
 
             <div className="pointer-events-auto relative mx-auto w-full max-w-3xl">
+              {/* 输入框容器外侧顶部极薄纯色渐隐缓冲条（28px），与顶部栏淡出过渡上下呼应且无断层 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-full h-7 bg-gradient-to-t from-background via-background/90 to-transparent"
+              />
               <PromptBar
                 isStreaming={isStreaming}
                 onSend={handleSendAndScroll}

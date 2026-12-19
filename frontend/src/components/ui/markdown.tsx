@@ -13,8 +13,12 @@ import {
 } from "react"
 import ReactMarkdown, { type Components } from "react-markdown"
 import remarkBreaks from "remark-breaks"
+import remarkCjkFriendly from "remark-cjk-friendly"
 import remarkGfm from "remark-gfm"
 import { CodeBlock, CodeBlockCode, CodeBlockGroup } from "./code-block"
+
+// remark-cjk-friendly 必须置于 remark-gfm 之后，原生解决中文标点紧贴 ** / * / ~~ 的解析边界
+const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly, remarkBreaks]
 
 export type MarkdownProps = {
   children: string
@@ -201,7 +205,7 @@ const MemoizedMarkdownBlock = memo(
   }) {
     return (
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks]}
+        remarkPlugins={REMARK_PLUGINS}
         components={components}
       >
         {content}

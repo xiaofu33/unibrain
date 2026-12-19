@@ -30,6 +30,7 @@
     "react-pdf": "^11.1.0",
     "react-resizable-panels": "^4.27.3",
     "remark-breaks": "^4.0.0",
+    "remark-cjk-friendly": "^2.3.5",
     "remark-gfm": "^4.0.1",
     "shadcn": "^4.24.1",
     "shiki": "^4.6.1",
