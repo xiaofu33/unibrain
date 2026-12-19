@@ -4,7 +4,11 @@ import { Markdown } from "@/components/ui/markdown"
 import { Source, SourceContent, SourceTrigger } from "@/components/ui/source"
 import { stabilizeStreamingMarkdown } from "@/hooks/use-smooth-stream"
 import { getDocumentPreviewUrl } from "@/services/api"
-import type { DocumentInfo, PreviewTarget } from "@/types/api"
+import type {
+  DocumentInfo,
+  PreviewCitationItem,
+  PreviewTarget,
+} from "@/types/api"
 
 interface MarkdownContentProps {
   /** 消息唯一标识，用于稳定 Markdown 分块 memo 的 key */
@@ -239,6 +243,21 @@ export function MarkdownContent({
     }
   }, [content, documents, isStreaming])
 
+  // 将当前回答的全部参考来源整理为右侧 PDF 顶部下拉可切换的列表
+  const previewCitations = useMemo<PreviewCitationItem[]>(
+    () =>
+      citations.map((item) => ({
+        key: item.key,
+        filename: item.title,
+        shortLabel: item.shortLabel,
+        url: item.url,
+        page: item.page,
+        sectionPath: item.sectionPath,
+        meta: item.meta,
+      })),
+    [citations]
+  )
+
   // 稳定 ReactMarkdown 自定义链接渲染器，避免破坏分块 memo 性能
   const markdownComponents = useMemo<Partial<Components>>(
     () => ({
@@ -255,6 +274,8 @@ export function MarkdownContent({
                   filename: label,
                   url: baseUrl,
                   page,
+                  citations:
+                    previewCitations.length > 0 ? previewCitations : undefined,
                 })
               }
               className="inline cursor-pointer font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
@@ -275,7 +296,7 @@ export function MarkdownContent({
         )
       },
     }),
-    [onOpenPreview]
+    [onOpenPreview, previewCitations]
   )
 
   return (
@@ -312,6 +333,7 @@ export function MarkdownContent({
                       page: item.page,
                       sectionPath: item.sectionPath,
                       citationKey: item.key,
+                      citations: previewCitations,
                     })
                   }
                 >

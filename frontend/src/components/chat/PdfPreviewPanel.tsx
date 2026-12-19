@@ -19,6 +19,7 @@ import {
   File02Icon,
   LinkSquare02Icon,
   Remove01Icon,
+  Tick02Icon,
 } from "@hugeicons/core-free-icons"
 import { AppIcon } from "@/components/ui/app-icon"
 import { Button } from "@/components/ui/button"
@@ -36,7 +37,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import type { PreviewTarget } from "@/types/api"
+import type { PreviewCitationItem, PreviewTarget } from "@/types/api"
 
 // 使用 Vite 兼容方式加载本地 pdf.worker，避免依赖外部 CDN
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -55,8 +56,20 @@ const MIN_SCALE = 0.65
 const MAX_SCALE = 2.0
 const SCALE_STEP = 0.15
 const DEFAULT_A4_ASPECT_RATIO = 1.4142
-/** 顶部悬浮栏高度 48px + 呼吸间距 12px */
-const TOP_SCROLL_OFFSET = 60
+/** 顶部悬浮胶囊留白偏移（对应 pt-16 = 64px） */
+const TOP_SCROLL_OFFSET = 64
+
+/** 上下悬浮胶囊与关闭按钮共享的通透磨砂玻璃表面样式（浅色/暗色双态统一） */
+const FLOATING_GLASS_SURFACE_CLASS =
+  "backdrop-blur-xl bg-white/78 text-neutral-800 ring-1 ring-black/10 shadow-[0_8px_24px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:bg-neutral-900/72 dark:text-neutral-100 dark:ring-white/12 dark:shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]"
+
+/** 悬浮引用下拉菜单共享的同款通透玻璃表面样式 */
+const FLOATING_GLASS_POPOVER_CLASS =
+  "backdrop-blur-xl bg-white/88 text-neutral-800 ring-1 ring-black/10 shadow-[0_14px_36px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] dark:bg-neutral-900/86 dark:text-neutral-100 dark:ring-white/12 dark:shadow-[0_14px_36px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.12)]"
+
+/** 悬浮胶囊内通用圆形图标按钮样式 */
+const FLOATING_GLASS_ICON_BTN_CLASS =
+  "inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-black/[0.06] hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-35 dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white"
 
 interface PdfDocumentProxyLike {
   numPages: number
@@ -301,17 +314,22 @@ function PdfPageCard({
 
 interface PdfPreviewPanelProps {
   target: PreviewTarget | null
+  /** 通过顶部引用切换胶囊切换到同回答其他参考来源 */
+  onSelectTarget?: (nextTarget: PreviewTarget) => void
   onClose: () => void
 }
 
 /**
  * 极简通顶通底一体化 PDF 原文阅读面板：
  * - 使用 react-pdf（pdfjs-dist）原生 Canvas + TextLayer 渲染，彻底告别 <iframe> 浏览器套壳
- * - 紧贴视口顶/右/底铺满，仅左侧保留极淡 1px 分割线；48px 顶栏与左侧聊天顶栏严格齐平
- * - 顶部滚动后淡入极细底边线，底部居中毛玻璃悬浮胶囊 + 渐进模糊托底
- * - 首次打开直达目标页、同文档切页平滑滚动，配合程序化滚动锁杜绝页码不同步与回跳
+ * - 取消整条顶栏与底部厚重暗色遮罩，采用统一的 h-9 通透磨砂玻璃悬浮胶囊体系（左上引用切换 + 右上圆形关闭 + 底部工具栏）
+ * - 左上角页码、底部页码与左侧激活引用胶囊绑定单一页码真相源，配合程序化滚动锁杜绝页码不同步与回跳
  */
-export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
+export function PdfPreviewPanel({
+  target,
+  onSelectTarget,
+  onClose,
+}: PdfPreviewPanelProps) {
   const { baseUrl, initialPage, openInNewTabUrl } = useMemo(
     () => parsePdfTarget(target),
     [target]
@@ -407,10 +425,67 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
   const targetPage =
     numPages > 0 ? Math.min(Math.max(1, initialPage), numPages) : initialPage
 
-  // 页码编辑态与顶栏滚动分隔线状态
+  // 页码编辑态与顶部引用下拉菜单展开态
   const [isEditingPage, setIsEditingPage] = useState(false)
   const [pageInput, setPageInput] = useState(String(initialPage))
-  const [isScrolled, setIsScrolled] = useState(false)
+  const [isCitationMenuOpen, setIsCitationMenuOpen] = useState(false)
+  const citationDropdownRef = useRef<HTMLDivElement | null>(null)
+
+  const citations = useMemo<PreviewCitationItem[]>(
+    () => target?.citations ?? [],
+    [target?.citations]
+  )
+  const canSwitchCitation = citations.length > 1 && Boolean(onSelectTarget)
+
+  // 点击外部或按 Escape 时关闭顶部引用下拉菜单（按 Escape 时阻止冒泡避免误关整个面板）
+  useEffect(() => {
+    if (!isCitationMenuOpen) return
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        citationDropdownRef.current &&
+        !citationDropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsCitationMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setIsCitationMenuOpen(false)
+      }
+    }
+    window.addEventListener("mousedown", handlePointerDown)
+    window.addEventListener("keydown", handleKeyDown, true)
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown)
+      window.removeEventListener("keydown", handleKeyDown, true)
+    }
+  }, [isCitationMenuOpen])
+
+  /** 判断引用下拉项是否为当前激活项 */
+  const isCitationItemActive = (item: PreviewCitationItem) => {
+    if (target?.citationKey && item.key === target.citationKey) return true
+    if (item.url !== baseUrl) return false
+    if (item.page !== undefined) return currentPage === item.page
+    return true
+  }
+
+  /** 从顶部下拉菜单切换引用来源 */
+  const handleSelectCitationItem = useCallback(
+    (item: PreviewCitationItem) => {
+      setIsCitationMenuOpen(false)
+      onSelectTarget?.({
+        filename: item.filename,
+        url: item.url,
+        page: item.page,
+        sectionPath: item.sectionPath,
+        citationKey: item.key,
+        citations,
+      })
+    },
+    [onSelectTarget, citations]
+  )
 
   // 容器宽度动态测量（ResizeObserver）
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -495,7 +570,6 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
 
       lockProgrammaticScroll(behavior === "smooth" ? 720 : 420)
       container.scrollTo({ top: targetTop, behavior })
-      setIsScrolled(targetTop > 4)
       return true
     },
     [lockProgrammaticScroll]
@@ -624,13 +698,10 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
     }
   }, [numPages, baseUrl, effectiveViewMode])
 
-  /** 滚动回调：更新顶栏底线显隐；非程序化滚动时根据视口中线精准同步底部当前页码 */
+  /** 滚动回调：非程序化滚动时根据视口中线精准同步单一页码状态 */
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current
     if (!container) return
-
-    const scrolled = container.scrollTop > 4
-    setIsScrolled((prev) => (prev === scrolled ? prev : scrolled))
 
     if (
       isProgrammaticScrollRef.current ||
@@ -770,6 +841,14 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
     document.body.removeChild(a)
   }
 
+  // 实时拼接当前阅读页的新标签页打开链接
+  const currentOpenInNewTabUrl =
+    baseUrl && currentPage > 1 ? `${baseUrl}#page=${currentPage}` : openInNewTabUrl
+
+  const displayFilename = (target?.filename ?? "原文预览")
+    .replace(/\.pdf$/i, "")
+    .trim()
+
   // 计算自适应渲染宽度（四周留出适度呼吸边距，防止横向溢出）
   const basePageWidth = Math.max(240, Math.min(containerWidth - 40, 880))
   const renderedPageWidth = Math.round(basePageWidth * scale)
@@ -780,112 +859,226 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
 
   return (
     <div className="relative flex h-full min-w-0 flex-col overflow-hidden border-l border-neutral-200/60 bg-[#F7F7F8] dark:border-white/[0.08] dark:bg-[oklch(0.155_0.003_285.823)]">
-      {/* 顶栏（严格对齐左侧聊天顶栏高度 h-12 = 48px，顶部渐进式毛玻璃模糊与底色渐隐，滚动后淡入极细底边线） */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20">
-        {/* 渐进式毛玻璃虚化层：顶部强虚化，向下平滑消散至透明 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[76px] backdrop-blur-xl [mask-image:linear-gradient(to_bottom,black_0%,black_48%,transparent_100%)]"
-        />
-        {/* 柔和底色渐隐托底，与浅灰画布自然融合 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[76px] bg-[linear-gradient(to_bottom,rgba(247,247,248,0.96)_0%,rgba(247,247,248,0.88)_46%,rgba(247,247,248,0.48)_74%,transparent_100%)] dark:bg-[linear-gradient(to_bottom,oklch(0.155_0.003_285.823_/_0.96)_0%,oklch(0.155_0.003_285.823_/_0.88)_46%,oklch(0.155_0.003_285.823_/_0.48)_74%,transparent_100%)]"
-        />
+      {/* 视口最顶缘极克制的纯色透明羽化（防文字硬切，不压暗、不模糊正文） */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-[#F7F7F8]/85 via-[#F7F7F8]/35 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/85 dark:via-[oklch(0.155_0.003_285.823)]/35"
+      />
 
+      {/* 顶部通透悬浮双胶囊区：左上引用切换胶囊 + 右上独立圆形关闭按钮（统一 h-9） */}
+      <header className="pointer-events-none absolute inset-x-0 top-3 z-20 flex items-center justify-between gap-2.5 px-3.5">
+        {/* 左上角：通透引用切换胶囊（多引用可下拉切换，单引用静态展示） */}
         <div
-          className={cn(
-            "relative flex h-12 items-center justify-between gap-3 border-b px-4 transition-colors duration-150",
-            isScrolled
-              ? "border-black/[0.06] dark:border-white/[0.07]"
-              : "border-transparent"
-          )}
+          ref={citationDropdownRef}
+          className="pointer-events-auto relative min-w-0 max-w-[calc(100%-48px)]"
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <AppIcon
-              icon={File02Icon}
-              tone="subtle"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span
-              className="truncate text-[13.5px] leading-tight font-medium tracking-[-0.01em] text-foreground"
-              title={target?.filename ?? "原文预览"}
-            >
-              {target?.filename ?? "原文预览"}
-            </span>
-          </div>
-
-          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
-            {/* 仅当后端返回了足够可读原文切片时，展示轻量的分段切换 */}
-            {hasReadableSnippet && (
-              <div className="mr-1 inline-flex items-center rounded-lg bg-muted/80 p-0.5 text-[11.5px]">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("pdf")}
-                  className={cn(
-                    "cursor-pointer rounded-md px-2 py-0.5 font-medium transition-colors",
-                    effectiveViewMode === "pdf"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  PDF 原件
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("snippet")}
-                  className={cn(
-                    "cursor-pointer rounded-md px-2 py-0.5 font-medium transition-colors",
-                    effectiveViewMode === "snippet"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  精排原文
-                </button>
-              </div>
-            )}
-
-            {target && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="在新标签页打开原件"
-                    onClick={() => {
-                      window.open(
-                        openInNewTabUrl,
-                        "_blank",
-                        "noopener,noreferrer"
-                      )
-                    }}
-                    className="rounded-lg text-muted-foreground hover:text-foreground"
-                  >
-                    <AppIcon icon={LinkSquare02Icon} className="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>新标签页打开原件</TooltipContent>
-              </Tooltip>
-            )}
-
+          {canSwitchCitation ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
+                <motion.button
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="关闭原文预览"
-                  onClick={onClose}
-                  className="rounded-lg text-muted-foreground hover:text-foreground"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setIsCitationMenuOpen((prev) => !prev)}
+                  aria-expanded={isCitationMenuOpen}
+                  aria-haspopup="listbox"
+                  aria-label={`切换参考来源，当前：${target?.filename ?? "原文预览"} 第 ${currentPage} 页`}
+                  className={cn(
+                    "flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-2.5 text-[13px] font-medium transition-colors",
+                    FLOATING_GLASS_SURFACE_CLASS,
+                    "hover:bg-white/92 dark:hover:bg-neutral-900/86"
+                  )}
                 >
-                  <AppIcon icon={Cancel01Icon} className="size-3.5" />
-                </Button>
+                  <span className="shrink-0 rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-red-600 dark:bg-red-500/15 dark:text-red-400">
+                    PDF
+                  </span>
+                  <span className="max-w-[220px] truncate sm:max-w-[280px]">
+                    {displayFilename}
+                  </span>
+                  <span className="shrink-0 text-neutral-400 dark:text-neutral-500">
+                    ·
+                  </span>
+                  <span className="shrink-0 text-[12.5px] text-neutral-600 tabular-nums dark:text-neutral-300">
+                    第 {currentPage} 页
+                  </span>
+                  <AppIcon
+                    icon={ArrowDown01Icon}
+                    strokeWidth={1.75}
+                    className={cn(
+                      "ml-0.5 size-[15px] shrink-0 text-neutral-500 transition-transform duration-150 dark:text-neutral-400",
+                      isCitationMenuOpen && "rotate-180"
+                    )}
+                  />
+                </motion.button>
               </TooltipTrigger>
-              <TooltipContent>关闭</TooltipContent>
+              {!isCitationMenuOpen && target?.filename && (
+                <TooltipContent side="bottom" align="start" className="max-w-xs">
+                  {target.filename}
+                </TooltipContent>
+              )}
             </Tooltip>
-          </div>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  className={cn(
+                    "flex h-9 max-w-full items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-[13px] font-medium select-none",
+                    FLOATING_GLASS_SURFACE_CLASS
+                  )}
+                >
+                  <span className="shrink-0 rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-red-600 dark:bg-red-500/15 dark:text-red-400">
+                    PDF
+                  </span>
+                  <span className="max-w-[240px] truncate sm:max-w-[300px]">
+                    {displayFilename}
+                  </span>
+                  {target && (
+                    <>
+                      <span className="shrink-0 text-neutral-400 dark:text-neutral-500">
+                        ·
+                      </span>
+                      <span className="shrink-0 text-[12.5px] text-neutral-600 tabular-nums dark:text-neutral-300">
+                        第 {currentPage} 页
+                      </span>
+                    </>
+                  )}
+                </div>
+              </TooltipTrigger>
+              {target?.filename && (
+                <TooltipContent side="bottom" align="start" className="max-w-xs">
+                  {target.filename}
+                </TooltipContent>
+              )}
+            </Tooltip>
+          )}
+
+          {/* 同款通透玻璃材质的引用切换下拉菜单 */}
+          <AnimatePresence>
+            {canSwitchCitation && isCitationMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                role="listbox"
+                aria-label="切换参考来源"
+                className={cn(
+                  "absolute top-full left-0 z-30 mt-2 w-[316px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl p-1.5",
+                  FLOATING_GLASS_POPOVER_CLASS
+                )}
+              >
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                  本次回答关联的 {citations.length} 处参考来源
+                </div>
+                <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+                  {citations.map((item) => {
+                    const active = isCitationItemActive(item)
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => handleSelectCitationItem(item)}
+                        className={cn(
+                          "flex w-full cursor-pointer items-start justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors",
+                          active
+                            ? "bg-black/[0.06] dark:bg-white/[0.1]"
+                            : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-[12.5px] font-medium text-neutral-900 dark:text-neutral-100">
+                              {item.shortLabel}
+                            </span>
+                            {item.page !== undefined && (
+                              <span className="shrink-0 rounded-full bg-black/[0.06] px-1.5 py-0.5 text-[10.5px] font-medium text-neutral-600 tabular-nums dark:bg-white/[0.1] dark:text-neutral-300">
+                                第 {item.page} 页
+                              </span>
+                            )}
+                          </div>
+                          {(item.sectionPath || item.meta) && (
+                            <p className="mt-0.5 truncate text-[11.5px] text-neutral-500 dark:text-neutral-400">
+                              {item.sectionPath || item.meta}
+                            </p>
+                          )}
+                        </div>
+                        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
+                          {active && (
+                            <AppIcon
+                              icon={Tick02Icon}
+                              strokeWidth={2}
+                              className="size-3.5 text-neutral-900 dark:text-white"
+                            />
+                          )}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* 右上角：独立圆形通透关闭按钮（h-9 w-9，与左侧胶囊同材质） */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          {hasReadableSnippet && (
+            <div
+              className={cn(
+                "inline-flex h-9 items-center rounded-full p-1 text-[11.5px]",
+                FLOATING_GLASS_SURFACE_CLASS
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode("pdf")}
+                className={cn(
+                  "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                  effectiveViewMode === "pdf"
+                    ? "bg-black/[0.08] text-neutral-900 dark:bg-white/[0.14] dark:text-white"
+                    : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
+                )}
+              >
+                PDF 原件
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("snippet")}
+                className={cn(
+                  "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                  effectiveViewMode === "snippet"
+                    ? "bg-black/[0.08] text-neutral-900 dark:bg-white/[0.14] dark:text-white"
+                    : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
+                )}
+              >
+                精排原文
+              </button>
+            </div>
+          )}
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                aria-label="关闭原文预览"
+                onClick={onClose}
+                className={cn(
+                  "inline-flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors",
+                  FLOATING_GLASS_SURFACE_CLASS,
+                  "text-neutral-600 hover:bg-white/92 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-900/86 dark:hover:text-white"
+                )}
+              >
+                <AppIcon
+                  icon={Cancel01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
+              </motion.button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">关闭</TooltipContent>
+          </Tooltip>
         </div>
       </header>
 
@@ -905,7 +1098,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }}
-              className="flex h-full items-center justify-center p-6 pt-14"
+              className="flex h-full items-center justify-center p-6 pt-16"
             >
               <Empty className="border-0 bg-transparent">
                 <EmptyHeader>
@@ -926,7 +1119,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto max-w-2xl px-6 pt-16 pb-10"
+              className="mx-auto max-w-2xl px-6 pt-16 pb-20"
             >
               <div className="rounded-xl bg-background p-6 ring-1 ring-black/[0.06] dark:ring-white/[0.08]">
                 {target.sectionPath && (
@@ -947,7 +1140,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="px-4 pt-15 pb-28 sm:px-5"
+              className="px-4 pt-16 pb-20 sm:px-5"
             >
               {loadError ? (
                 <div className="mx-auto mt-10 max-w-sm rounded-xl border border-border bg-background p-6 text-center shadow-xs">
@@ -964,7 +1157,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                       size="sm"
                       onClick={() =>
                         window.open(
-                          openInNewTabUrl,
+                          currentOpenInNewTabUrl,
                           "_blank",
                           "noopener,noreferrer"
                         )
@@ -1024,20 +1217,15 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
         </AnimatePresence>
       </div>
 
-      {/* 底部渐进式强毛玻璃模糊 + 柔和底色渐变托底（位于 PDF 内容之上、悬浮胶囊之下） */}
+      {/* 视口最底缘极克制的 20px 透明羽化（撤掉厚重暗色雾状遮罩，保持纸张边缘干脆通透） */}
       {target && effectiveViewMode === "pdf" && !loadError && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-28"
-        >
-          {/* 渐进式强毛玻璃虚化层：底部实化模糊，向胶囊上方自然消散 */}
-          <div className="absolute inset-0 backdrop-blur-xl [mask-image:linear-gradient(to_top,black_0%,black_44%,transparent_100%)]" />
-          {/* 柔和底色渐变托底，承托悬浮胶囊并柔化底部边缘文字 */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F7F7F8]/92 via-[#F7F7F8]/48 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/92 dark:via-[oklch(0.155_0.003_285.823)]/48" />
-        </div>
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-[#F7F7F8]/75 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/75"
+        />
       )}
 
-      {/* 底部居中毛玻璃悬浮控制胶囊（面板入场后延迟 60ms 轻微上浮淡入） */}
+      {/* 底部居中同材质通透磨砂玻璃工具栏胶囊（统一 h-9，与顶部胶囊完全对齐） */}
       {target && effectiveViewMode === "pdf" && !loadError && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -1048,10 +1236,8 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
             ease: [0.22, 1, 0.36, 1],
           }}
           className={cn(
-            "pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full px-2 py-1",
-            "border border-black/[0.08] bg-white/85 backdrop-blur-md",
-            "shadow-[0_6px_24px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)]",
-            "dark:border-white/[0.1] dark:bg-popover/85 dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+            "pointer-events-auto absolute bottom-3.5 left-1/2 z-20 flex h-9 -translate-x-1/2 items-center gap-0.5 rounded-full px-1.5",
+            FLOATING_GLASS_SURFACE_CLASS
           )}
         >
           {/* 上一页 */}
@@ -1059,20 +1245,24 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.94 }}
+                whileTap={{ scale: 0.95 }}
                 disabled={isDocLoading || currentPage <= 1}
                 aria-label="上一页"
                 onClick={() => scrollToPage(currentPage - 1)}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
               >
-                <AppIcon icon={ArrowUp01Icon} className="size-3.5" />
+                <AppIcon
+                  icon={ArrowUp01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>上一页</TooltipContent>
           </Tooltip>
 
-          {/* 页码 / 总页数（等宽数字，点击可输入跳转） */}
-          <div className="flex items-center px-1 text-xs text-foreground tabular-nums select-none">
+          {/* 当前页 / 总页数（等宽数字，点击可输入页码跳转） */}
+          <div className="flex items-center px-1 text-xs tabular-nums select-none">
             {isEditingPage ? (
               <input
                 type="text"
@@ -1085,7 +1275,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                 onBlur={handlePageInputCommit}
                 onKeyDown={handlePageInputKeyDown}
                 aria-label="输入目标页码"
-                className="h-5 w-9 rounded-md border border-border bg-background text-center text-xs font-medium text-foreground tabular-nums focus:ring-1 focus:ring-ring focus:outline-none"
+                className="h-5 w-9 rounded-md border border-black/15 bg-white/90 text-center text-xs font-medium text-neutral-900 tabular-nums focus:ring-1 focus:ring-ring focus:outline-none dark:border-white/20 dark:bg-neutral-800 dark:text-neutral-100"
               />
             ) : (
               <button
@@ -1096,13 +1286,15 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                   setIsEditingPage(true)
                 }}
                 title="点击输入页码跳转"
-                className="h-6 min-w-6 cursor-pointer rounded-md px-1 text-center font-medium transition-colors hover:bg-accent disabled:pointer-events-none"
+                className="h-6 min-w-6 cursor-pointer rounded-md px-1 text-center font-medium transition-colors hover:bg-black/[0.06] disabled:pointer-events-none dark:hover:bg-white/[0.1]"
               >
                 {numPages > 0 ? currentPage : "–"}
               </button>
             )}
-            <span className="mx-0.5 text-muted-foreground/70">/</span>
-            <span className="min-w-5 text-center text-muted-foreground">
+            <span className="mx-0.5 text-neutral-400 dark:text-neutral-500">
+              /
+            </span>
+            <span className="min-w-5 text-center text-neutral-500 dark:text-neutral-400">
               {numPages > 0 ? numPages : "–"}
             </span>
           </div>
@@ -1112,34 +1304,42 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.94 }}
+                whileTap={{ scale: 0.95 }}
                 disabled={
                   isDocLoading || numPages === 0 || currentPage >= numPages
                 }
                 aria-label="下一页"
                 onClick={() => scrollToPage(currentPage + 1)}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
               >
-                <AppIcon icon={ArrowDown01Icon} className="size-3.5" />
+                <AppIcon
+                  icon={ArrowDown01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>下一页</TooltipContent>
           </Tooltip>
 
-          <div className="mx-1 h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.12]" />
+          <div className="mx-1 h-3.5 w-px bg-black/10 dark:bg-white/12" />
 
           {/* 缩小 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.94 }}
+                whileTap={{ scale: 0.95 }}
                 disabled={scale <= MIN_SCALE}
                 aria-label="缩小"
                 onClick={handleZoomOut}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
               >
-                <AppIcon icon={Remove01Icon} className="size-3.5" />
+                <AppIcon
+                  icon={Remove01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>缩小</TooltipContent>
@@ -1153,7 +1353,7 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
                 whileTap={{ scale: 0.95 }}
                 onClick={handleResetZoom}
                 aria-label="重置缩放比例"
-                className="h-6 min-w-[42px] cursor-pointer rounded-md px-1 text-center text-xs font-medium text-foreground tabular-nums transition-colors hover:bg-accent"
+                className="h-6 min-w-[42px] cursor-pointer rounded-md px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.1]"
               >
                 {Math.round(scale * 100)}%
               </motion.button>
@@ -1166,31 +1366,65 @@ export function PdfPreviewPanel({ target, onClose }: PdfPreviewPanelProps) {
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.94 }}
+                whileTap={{ scale: 0.95 }}
                 disabled={scale >= MAX_SCALE}
                 aria-label="放大"
                 onClick={handleZoomIn}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
               >
-                <AppIcon icon={Add01Icon} className="size-3.5" />
+                <AppIcon
+                  icon={Add01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>放大</TooltipContent>
           </Tooltip>
 
-          <div className="mx-1 h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.12]" />
+          <div className="mx-1 h-3.5 w-px bg-black/10 dark:bg-white/12" />
+
+          {/* 新标签页打开原件 */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                aria-label="在新标签页打开原件"
+                onClick={() => {
+                  window.open(
+                    currentOpenInNewTabUrl,
+                    "_blank",
+                    "noopener,noreferrer"
+                  )
+                }}
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
+              >
+                <AppIcon
+                  icon={LinkSquare02Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
+              </motion.button>
+            </TooltipTrigger>
+            <TooltipContent>新标签页打开原件</TooltipContent>
+          </Tooltip>
 
           {/* 下载原件 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.94 }}
+                whileTap={{ scale: 0.95 }}
                 aria-label="下载原件"
                 onClick={handleDownload}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className={FLOATING_GLASS_ICON_BTN_CLASS}
               >
-                <AppIcon icon={Download01Icon} className="size-3.5" />
+                <AppIcon
+                  icon={Download01Icon}
+                  strokeWidth={1.75}
+                  className="size-[15px]"
+                />
               </motion.button>
             </TooltipTrigger>
             <TooltipContent>下载原件</TooltipContent>

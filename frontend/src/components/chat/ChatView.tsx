@@ -743,6 +743,7 @@ export function ChatView({
 
             <PdfPreviewPanel
               target={previewTarget}
+              onSelectTarget={onOpenPreview}
               onClose={onClosePreview}
             />
           </motion.aside>
@@ -773,6 +774,7 @@ export function ChatView({
             >
               <PdfPreviewPanel
                 target={previewTarget}
+                onSelectTarget={onOpenPreview}
                 onClose={onClosePreview}
               />
             </motion.aside>

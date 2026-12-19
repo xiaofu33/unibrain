@@ -121,6 +121,24 @@ export interface DocumentVersionsResponse {
 /** 兼容旧类型名称 */
 export type UploadDocumentResponse = AsyncPublishResponse
 
+/** 单条回答关联的制度引用来源条目（用于右侧 PDF 顶部下拉切换） */
+export interface PreviewCitationItem {
+  /** 唯一引用标识，用于同步左侧引用胶囊的激活态 */
+  key: string
+  /** 文档完整标题或展示名称 */
+  filename: string
+  /** 胶囊内展示的精简标题 */
+  shortLabel: string
+  /** 纯 PDF 资源路径（不含 #page= 锚点） */
+  url: string
+  /** 目标跳转页码（从 1 开始） */
+  page?: number
+  /** 命中的章节/条款路径 */
+  sectionPath?: string
+  /** 副标题或版本/章节摘要 */
+  meta?: string
+}
+
 /** 右侧 PDF 原文预览目标 */
 export interface PreviewTarget {
   /** 文档标题或展示名称 */
@@ -135,4 +153,6 @@ export interface PreviewTarget {
   snippet?: string
   /** 唯一引用标识，用于同步左侧引用胶囊的激活态 */
   citationKey?: string
+  /** 触发该预览的回答所关联的全部参考来源（用于顶部引用下拉快速切换） */
+  citations?: PreviewCitationItem[]
 }
