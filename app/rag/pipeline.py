@@ -17,6 +17,7 @@ from app.rag.query_rewriter import QueryRewriter
 from app.rag.retriever import HybridRetriever
 from app.schemas.api import CitationItem
 from app.schemas.retrieval import (
+    AnswerTraceResult,
     ParentContext,
     RetrievalFilter,
     RetrievalMode,
@@ -234,3 +235,77 @@ class RAGPipeline:
         async for chunk in self.answer_stream(question, session_id=session_id, filters=filters):
             parts.append(chunk)
         return "".join(parts)
+
+    async def answer_with_trace(
+        self,
+        question: str,
+        history: Optional[List[Dict[str, str]]] = None,
+        filters: Optional[RetrievalFilter] = None,
+        mode: RetrievalMode = RetrievalMode.HYBRID,
+        rrf_top_k: Optional[int] = None,
+        rerank_top_n: Optional[int] = None,
+        enable_rerank: Optional[bool] = None,
+    ) -> AnswerTraceResult:
+        """
+        非流式只读评测入口（同源复用真实检索、Prompt 与溯源逻辑）：
+        - 直接接收内存态 history（支撑确定性多轮评测，不读写 PostgreSQL）；
+        - 返回正文、溯源、实际送入模型的上下文、检索 Trace 与生成耗时。
+        """
+        trace, context = await self.retrieve(
+            question=question,
+            history=history,
+            filters=filters,
+            mode=mode,
+            rrf_top_k=rrf_top_k,
+            rerank_top_n=rerank_top_n,
+            enable_rerank=enable_rerank,
+            fetch_parents=True,
+        )
+
+        if trace.low_confidence_rejected or not context:
+            return AnswerTraceResult(
+                question=question,
+                answer_text=LOW_CONFIDENCE_FALLBACK_MSG,
+                full_response=LOW_CONFIDENCE_FALLBACK_MSG,
+                citations=[],
+                assembled_context=context,
+                is_fallback_rejected=True,
+                trace=trace,
+                generation_ms=0.0,
+            )
+
+        gen_start = time.perf_counter()
+        user_prompt = build_qa_user_prompt(context=context, question=question)
+        answer_text = await self.chat_client.ainvoke_text(
+            system_prompt=QA_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            use_rewriter=False,
+        )
+        generation_ms = (time.perf_counter() - gen_start) * 1000.0
+
+        doc_ids = list({ctx.doc_id for ctx in trace.parent_contexts if ctx.doc_id})
+        storage_path_map: Dict[str, str] = {}
+        if doc_ids:
+            try:
+                storage_path_map = await self.doc_repo.get_storage_paths_by_doc_ids(doc_ids)
+            except Exception as e:
+                logger.warning("查询文档存储路径失败，回退使用 filename 拼接溯源链接: %s", e)
+
+        citations = self.build_citations(trace.parent_contexts, storage_path_map=storage_path_map)
+        full_parts = [answer_text]
+        if citations:
+            full_parts.append("\n\n---\n\n**📚 制度原文溯源：**\n\n")
+            for c in citations:
+                sec = f" · {c.section_path}" if c.section_path else ""
+                full_parts.append(f"- [《{c.title}》（{c.version}{sec}，第{c.page}页）]({c.url})\n")
+
+        return AnswerTraceResult(
+            question=question,
+            answer_text=answer_text,
+            full_response="".join(full_parts),
+            citations=citations,
+            assembled_context=context,
+            is_fallback_rejected=False,
+            trace=trace,
+            generation_ms=generation_ms,
+        )
