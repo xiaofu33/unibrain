@@ -132,8 +132,8 @@ uv run python eval/run_eval.py --mode e2e --dataset eval/datasets/golden_v1.json
 ## 本地开发
 
 ```bash
-# 启动后端 API（热重载）与异步入库 Worker
-uv run uvicorn app.main:app --reload --port 8009
+# 启动后端 API（热重载：仅监听 app/ 目录，基于 watchfiles 原生事件监听）与异步入库 Worker
+uv run uvicorn app.main:app --reload --reload-dir app --port 8009
 uv run python -m app.workers.ingestion_worker
 
 # 启动前端开发服务器与类型检查

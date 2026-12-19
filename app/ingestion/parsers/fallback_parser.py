@@ -1,7 +1,6 @@
 import base64
 from pathlib import Path
 from typing import List
-import fitz  # PyMuPDF
 from app.core.logging import get_logger
 from app.ingestion.parsers.base import BaseParser
 from app.ingestion.parsers.normalizer import infer_heading_level, normalize_markdown
@@ -29,6 +28,9 @@ class FallbackDocumentParser(BaseParser):
         return normalize_markdown(filename, text, parser_name="text_fallback")
 
     def _parse_pdf(self, file_path: str, filename: str) -> NormalizedDocument:
+        # 延迟导入 PyMuPDF，避免 API 服务启动和常规问答时常驻占用大量内存
+        import fitz
+
         blocks: List[DocumentBlock] = []
         raw_pages: List[str] = []
 

@@ -1,6 +1,4 @@
 from typing import AsyncIterator, List, Optional
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 from app.core.config import settings
 
 
@@ -12,6 +10,9 @@ class ChatModelClient:
     """
 
     def __init__(self):
+        # 延迟导入 langchain_openai，避免 uvicorn reloader 父进程与服务冷启动加载庞大的 OpenAI/LangChain Schema
+        from langchain_openai import ChatOpenAI
+
         self.generator = ChatOpenAI(
             model=settings.LLM_MODEL_NAME,
             api_key=settings.LLM_API_KEY or "placeholder",
@@ -35,6 +36,8 @@ class ChatModelClient:
         user_prompt: str,
     ) -> AsyncIterator[str]:
         """流式生成制度问答结果"""
+        from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+
         messages: List[BaseMessage] = [
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_prompt),
@@ -50,6 +53,8 @@ class ChatModelClient:
         use_rewriter: bool = False,
     ) -> str:
         """非流式文本调用（用于改写、元数据提取或抽取式上下文压缩）"""
+        from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+
         model = self.rewriter if use_rewriter else self.generator
         messages: List[BaseMessage] = [
             SystemMessage(content=system_prompt),

@@ -2,7 +2,6 @@ import base64
 import io
 from typing import Optional
 import httpx
-from PIL import Image
 from app.core.config import settings
 from app.core.logging import get_logger
 
@@ -19,6 +18,9 @@ def _compress_image_base64(image_base64: str, max_side: int = _MAX_IMAGE_SIDE) -
     返回 (处理后的 base64, mime_type)。
     """
     try:
+        # 延迟导入 Pillow，仅在实际压缩 VLM 图片时加载图像解码库
+        from PIL import Image
+
         raw_bytes = base64.b64decode(image_base64)
         with Image.open(io.BytesIO(raw_bytes)) as img:
             w, h = img.size
