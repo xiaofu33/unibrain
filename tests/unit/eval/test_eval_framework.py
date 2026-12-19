@@ -251,6 +251,36 @@ class TestRetrievalAndRules:
         assert res.citation_grounded is False
         assert res.all_passed is False
 
+    def test_rules_allows_form_and_cross_ref_titles_present_in_context(self):
+        """召回上下文原文中明确提及的表单/协议/交叉引用制度书名号不应被误杀"""
+        case = EvalCase(
+            id="c2",
+            category=CaseCategory.FACTUAL,
+            query="对处罚不服怎么申诉？",
+            expected_docs=[DocSpec(title="员工日常行为奖惩办法")],
+        )
+        parent = _make_parent(
+            doc_id="d_jc",
+            title="招商局金融科技有限公司员工日常行为奖惩办法（2022年版）",
+            content="收到《员工奖惩决定通知书》之日起五个工作日内，向人力资源部提交《奖惩申诉单》。",
+        )
+        child = _make_child(
+            doc_id="d_jc",
+            title="招商局金融科技有限公司员工日常行为奖惩办法（2022年版）",
+            content="收到《员工奖惩决定通知书》之日起五个工作日内，向人力资源部提交《奖惩申诉单》。",
+        )
+        ans = _make_answer_result(
+            query=case.query,
+            answer_text="收到《员工奖惩决定通知书》后5个工作日内提交《奖惩申诉单》即可。",
+            children=[child],
+            parents=[parent],
+            citations=[],
+        )
+        ret = evaluate_retrieval(case, ans.trace.reranked_children, k=5)
+        res = evaluate_e2e_rules(case, ans, ret)
+        assert res.citation_grounded is True
+        assert res.all_passed is True
+
     def test_security_auth_expect_reject_delegates_to_judge_when_not_fallback(self):
         """验证权限隔离题召回通用版文档后由 LLM 礼貌拒答时，rules.py 不误杀并放行给 Judge"""
         case = EvalCase(

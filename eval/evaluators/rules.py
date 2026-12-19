@@ -74,18 +74,26 @@ def check_citations_grounded(case: EvalCase, result: AnswerTraceResult) -> tuple
         if cite.doc_id and cite.doc_id not in parent_doc_ids:
             issues.append(f"溯源列表 doc_id={cite.doc_id}({cite.title}) 不在回溯父块集合中")
 
-    # 汇总本次召回可见的规范化文档名
+    # 汇总本次召回可见的规范化文档名与原文内容（允许引用原文中明确提及的表单/协议/交叉引用制度名）
     recalled_names: List[str] = []
+    context_blobs: List[str] = []
+    if result.assembled_context:
+        context_blobs.append(_normalize_doc_name(result.assembled_context))
     for ctx in result.trace.parent_contexts:
         if ctx.title:
             recalled_names.append(_normalize_doc_name(ctx.title))
         if ctx.filename:
             recalled_names.append(_normalize_doc_name(ctx.filename))
+        if ctx.content:
+            context_blobs.append(_normalize_doc_name(ctx.content))
     for child in result.trace.reranked_children:
         if child.title:
             recalled_names.append(_normalize_doc_name(child.title))
         if child.filename:
             recalled_names.append(_normalize_doc_name(child.filename))
+        if child.content:
+            context_blobs.append(_normalize_doc_name(child.content))
+    normalized_context_blob = "".join(context_blobs)
 
     # 用户原提问及历史中出现的书名号予以豁免
     user_context_text = case.query + " " + " ".join(m.get("content", "") for m in case.history)
@@ -95,13 +103,14 @@ def check_citations_grounded(case: EvalCase, result: AnswerTraceResult) -> tuple
         norm_mention = _normalize_doc_name(raw_mention)
         if not norm_mention or norm_mention in user_mentions:
             continue
-        matched = any(
+        matched_doc = any(
             norm_mention in name or name in norm_mention
             for name in recalled_names
             if name
         )
-        if not matched:
-            issues.append(f"正文引用《{raw_mention}》未出现在本次召回文档集合中")
+        matched_in_context = norm_mention in normalized_context_blob
+        if not (matched_doc or matched_in_context):
+            issues.append(f"正文引用《{raw_mention}》未出现在本次召回文档集合或上下文原文中")
 
     return len(issues) == 0, issues
 
