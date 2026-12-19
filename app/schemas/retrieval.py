@@ -1,6 +1,7 @@
 from enum import Enum
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
+from app.schemas.api import CitationItem
 
 
 class RetrievalMode(str, Enum):
@@ -84,3 +85,16 @@ class RetrievalTrace(BaseModel):
     compressed: bool = False
     latency: StageLatency = Field(default_factory=StageLatency)
     extra: Dict[str, object] = Field(default_factory=dict)
+
+
+class AnswerTraceResult(BaseModel):
+    """端到端问答完整追踪对象（同源复用检索 Trace、上下文、正文与溯源）"""
+
+    question: str
+    answer_text: str = ""
+    full_response: str = ""
+    citations: List[CitationItem] = Field(default_factory=list)
+    assembled_context: str = ""
+    is_fallback_rejected: bool = False
+    trace: RetrievalTrace
+    generation_ms: float = 0.0

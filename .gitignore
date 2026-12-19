@@ -28,3 +28,13 @@ init_db.py
 
 # Agent 配置
 .agents/
+
+# 评测运行报告产物
+eval/reports/
+
+# 本地原始制度文档语料（公司内部文档，严禁纳入版本管理）
+data/
+
+# 真实公司评测集（含真实公司名与内部制度标准，严禁提交；仅保留脱敏示例集）
+eval/datasets/*.jsonl
+!eval/datasets/sample.jsonl
