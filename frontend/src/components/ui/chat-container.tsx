@@ -1,10 +1,13 @@
 import { cn } from "@/lib/utils"
-import { StickToBottom } from "use-stick-to-bottom"
+import {
+  StickToBottom,
+  type StickToBottomProps,
+} from "use-stick-to-bottom"
 
-export type ChatContainerRootProps = {
+export type ChatContainerRootProps = Omit<StickToBottomProps, "children"> & {
   children: React.ReactNode
   className?: string
-} & React.HTMLAttributes<HTMLDivElement>
+}
 
 export type ChatContainerContentProps = {
   children: React.ReactNode
@@ -19,13 +22,15 @@ export type ChatContainerScrollAnchorProps = {
 function ChatContainerRoot({
   children,
   className,
+  initial = false,
+  resize = "smooth",
   ...props
 }: ChatContainerRootProps) {
   return (
     <StickToBottom
       className={cn("flex overflow-y-auto", className)}
-      resize="smooth"
-      initial="instant"
+      resize={resize}
+      initial={initial}
       role="log"
       {...props}
     >

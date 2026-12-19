@@ -14,6 +14,8 @@ interface MarkdownContentProps {
   isStreaming?: boolean
   /** 可选制度库文档列表，用于补全悬浮来源卡片的摘要与版本元数据 */
   documents?: DocumentInfo[]
+  /** 当前右侧面板正在预览的目标，用于高亮对应引用胶囊 */
+  activePreviewTarget?: PreviewTarget | null
   onOpenPreview: (target: PreviewTarget) => void
 }
 
@@ -23,7 +25,10 @@ interface ParsedCitation {
   shortLabel: string
   badge?: string
   meta?: string
+  sectionPath?: string
+  page?: number
   description?: string
+  /** 纯 PDF 资源路径（不含 #page= 锚点） */
   url: string
 }
 
@@ -38,11 +43,30 @@ function buildShortLabel(title: string): string {
   return cleaned || title
 }
 
+/** 从 URL 中剥离 #page=N 锚点并提取页码 */
+function splitUrlAndPage(rawUrl: string): { baseUrl: string; page?: number } {
+  const trimmed = rawUrl.trim()
+  const hashIdx = trimmed.indexOf("#")
+  if (hashIdx === -1) {
+    return { baseUrl: trimmed }
+  }
+  const baseUrl = trimmed.slice(0, hashIdx)
+  const hash = trimmed.slice(hashIdx + 1)
+  const pageMatch = hash.match(/page=(\d+)/i)
+  const page = pageMatch ? Number.parseInt(pageMatch[1], 10) : undefined
+  return {
+    baseUrl,
+    page: page && Number.isFinite(page) && page > 0 ? page : undefined,
+  }
+}
+
 /** 解析单条溯源链接文案：如《制度名》（版本 · 章节，第15页） */
 function parseTraceLinkLabel(rawLabel: string): {
   title: string
   meta?: string
+  sectionPath?: string
   badge?: string
+  page?: number
 } {
   const trimmed = rawLabel.trim()
   const titleMatch = trimmed.match(/《([^》]+)》/)
@@ -55,26 +79,59 @@ function parseTraceLinkLabel(rawLabel: string): {
   }
 
   const inner = parenMatch[1].trim()
-  const pageMatch = inner.match(/[，,\s]*(第\s*\d+\s*页)\s*$/)
-  const badge = pageMatch ? pageMatch[1].replace(/\s+/g, "") : undefined
+  const pageMatch = inner.match(/[，,\s]*第\s*(\d+)\s*页\s*$/)
+  const page = pageMatch ? Number.parseInt(pageMatch[1], 10) : undefined
+  const badge = page ? `第${page}页` : undefined
   const meta = pageMatch
     ? inner.slice(0, pageMatch.index).trim() || undefined
     : inner || undefined
 
-  return { title, meta, badge }
+  // 从 "版本 · 章节路径" 中提取纯章节路径，便于后续 PDF 文本层定位高亮
+  let sectionPath: string | undefined
+  if (meta) {
+    const parts = meta
+      .split("·")
+      .map((p) => p.trim())
+      .filter(Boolean)
+    if (parts.length >= 2) {
+      sectionPath = parts.slice(1).join(" · ")
+    } else if (parts.length === 1 && !/^v?\d+(\.\d+)?$/i.test(parts[0])) {
+      sectionPath = parts[0]
+    }
+  }
+
+  return { title, meta, sectionPath, badge, page }
+}
+
+/** 判断某条引用胶囊是否与当前右侧预览面板匹配 */
+function isCitationActive(
+  item: ParsedCitation,
+  activeTarget?: PreviewTarget | null
+): boolean {
+  if (!activeTarget) return false
+  if (activeTarget.citationKey && activeTarget.citationKey === item.key) {
+    return true
+  }
+  const activeBaseUrl = splitUrlAndPage(activeTarget.url).baseUrl
+  if (activeBaseUrl !== item.url) return false
+  if (item.page !== undefined) {
+    return (activeTarget.page ?? 1) === item.page
+  }
+  return true
 }
 
 /**
  * 解析 AI 回复中的 Markdown 正文与制度来源：
  * - 使用 prompt-kit 的 Markdown（marked 分块 memo + shiki 代码高亮）流畅渲染流式正文
- * - 自动剥离末尾「📚 制度原文溯源」列表及 [来源: xxx] 标记，统一渲染为 prompt-kit Source 悬浮预览胶囊
- * - 点击任意制度来源或文内 /static/uploads/ 链接，直接在右侧分屏对照打开原始 PDF
+ * - 自动剥离末尾「📚 制度原文溯源」列表及 [来源: xxx] 标记，统一渲染为受控 Source 悬浮预览胶囊
+ * - 点击任意制度来源或文内 /static/uploads/ 链接，直接在右侧一体化阅读面板中打开原始 PDF
  */
 export function MarkdownContent({
   id,
   content,
   isStreaming = false,
   documents = [],
+  activePreviewTarget,
   onOpenPreview,
 }: MarkdownContentProps) {
   const { cleanedMarkdown, citations } = useMemo(() => {
@@ -106,9 +163,16 @@ export function MarkdownContent({
         if (!linkMatch) continue
 
         const [, rawLabel, rawUrl] = linkMatch
-        const url = rawUrl.trim()
-        const { title, meta, badge } = parseTraceLinkLabel(rawLabel)
-        const dedupeKey = `${url}|${rawLabel}`
+        const { baseUrl, page: urlPage } = splitUrlAndPage(rawUrl)
+        const {
+          title,
+          meta,
+          sectionPath,
+          badge,
+          page: labelPage,
+        } = parseTraceLinkLabel(rawLabel)
+        const resolvedPage = labelPage ?? urlPage
+        const dedupeKey = `${baseUrl}#${resolvedPage ?? 1}|${rawLabel}`
         if (seen.has(dedupeKey)) continue
         seen.add(dedupeKey)
         extractedAny = true
@@ -118,10 +182,12 @@ export function MarkdownContent({
           key: dedupeKey,
           title,
           shortLabel: buildShortLabel(title),
-          badge,
+          badge: badge ?? (resolvedPage ? `第${resolvedPage}页` : undefined),
           meta: meta || matchedDoc?.version || "企业制度原文",
+          sectionPath,
+          page: resolvedPage,
           description: matchedDoc?.summary || undefined,
-          url,
+          url: baseUrl,
         })
       }
 
@@ -180,17 +246,21 @@ export function MarkdownContent({
         const isUpload = href?.includes("/static/uploads/")
         if (isUpload && href) {
           const label = typeof children === "string" ? children : "制度原文"
+          const { baseUrl, page } = splitUrlAndPage(href)
           return (
-            <a
-              {...props}
-              href={href}
-              onClick={(e) => {
-                e.preventDefault()
-                onOpenPreview({ filename: label, url: href })
-              }}
+            <button
+              type="button"
+              onClick={() =>
+                onOpenPreview({
+                  filename: label,
+                  url: baseUrl,
+                  page,
+                })
+              }
+              className="inline cursor-pointer font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
             >
               {children}
-            </a>
+            </button>
           )
         }
         return (
@@ -221,36 +291,43 @@ export function MarkdownContent({
         </Markdown>
       )}
 
-      {/* 基于 prompt-kit Source 的结构化制度原文溯源胶囊 */}
+      {/* 基于受控 HoverCard 的结构化制度原文溯源胶囊 */}
       {citations.length > 0 && (
         <div className="flex flex-col gap-2 pt-1">
           <span className="text-[11.5px] font-medium text-muted-foreground/80">
             参考来源
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            {citations.map((item) => (
-              <Source
-                key={item.key}
-                href={item.url}
-                onSelect={() =>
-                  onOpenPreview({
-                    filename: item.title,
-                    url: item.url,
-                  })
-                }
-              >
-                <SourceTrigger
-                  label={item.shortLabel}
-                  badge={item.badge}
-                />
-                <SourceContent
-                  title={item.title}
-                  meta={item.meta}
-                  description={item.description}
-                  actionHint="点击在右侧分屏对照原文 PDF"
-                />
-              </Source>
-            ))}
+            {citations.map((item) => {
+              const active = isCitationActive(item, activePreviewTarget)
+              return (
+                <Source
+                  key={item.key}
+                  href={item.url}
+                  active={active}
+                  onSelect={() =>
+                    onOpenPreview({
+                      filename: item.title,
+                      url: item.url,
+                      page: item.page,
+                      sectionPath: item.sectionPath,
+                      citationKey: item.key,
+                    })
+                  }
+                >
+                  <SourceTrigger
+                    label={item.shortLabel}
+                    badge={item.badge}
+                  />
+                  <SourceContent
+                    title={item.title}
+                    meta={item.meta}
+                    description={item.description}
+                    actionHint="点击在右侧对照原文"
+                  />
+                </Source>
+              )
+            })}
           </div>
         </div>
       )}

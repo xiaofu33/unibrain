@@ -123,6 +123,16 @@ export type UploadDocumentResponse = AsyncPublishResponse
 
 /** 右侧 PDF 原文预览目标 */
 export interface PreviewTarget {
+  /** 文档标题或展示名称 */
   filename: string
+  /** PDF 资源地址（不含或含 #page=，预览器内部会提取纯资源路径） */
   url: string
+  /** 目标跳转页码（从 1 开始） */
+  page?: number
+  /** 命中的章节/条款路径（用于尝试在 PDF TextLayer 中定位高亮） */
+  sectionPath?: string
+  /** 命中的原文切片内容（若后端提供足够可读文本，则支持切换精排原文） */
+  snippet?: string
+  /** 唯一引用标识，用于同步左侧引用胶囊的激活态 */
+  citationKey?: string
 }

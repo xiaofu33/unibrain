@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
+import type { StickToBottomContext } from "use-stick-to-bottom"
 import {
   ArrowDown01Icon,
   Award01Icon,
@@ -8,7 +10,6 @@ import {
   File02Icon,
   PencilEdit02Icon,
   RefreshIcon,
-  SidebarRightIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
   Tick02Icon,
@@ -38,18 +39,7 @@ import {
   MessageActions,
 } from "@/components/ui/message"
 import { PromptSuggestion } from "@/components/ui/prompt-suggestion"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable"
 import { ScrollButton } from "@/components/ui/scroll-button"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SystemMessage } from "@/components/ui/system-message"
@@ -67,6 +57,8 @@ import type {
 
 interface ChatViewProps {
   sessionTitle: string | null
+  /** 主动切换历史会话的序号，用于重置滚动位置到顶部而非自动滚底 */
+  sessionSwitchKey: number
   messages: ChatMessage[]
   documents: DocumentInfo[]
   isLoadingMessages: boolean
@@ -126,6 +118,7 @@ interface AssistantMessageItemProps {
   isStreamingGlobal: boolean
   copiedId: string | null
   expandedBadcaseId: string | null
+  activePreviewTarget: PreviewTarget | null
   onCopy: (id: string, text: string) => void
   onRegenerate: (aiMessageId: string) => void
   onRate: (msg: ChatMessage, rating: FeedbackRating) => void
@@ -142,6 +135,7 @@ function AssistantMessageItem({
   isStreamingGlobal,
   copiedId,
   expandedBadcaseId,
+  activePreviewTarget,
   onCopy,
   onRegenerate,
   onRate,
@@ -184,6 +178,7 @@ function AssistantMessageItem({
             content={displayedText}
             isStreaming={isRevealing}
             documents={documents}
+            activePreviewTarget={activePreviewTarget}
             onOpenPreview={onOpenPreview}
           />
         )}
@@ -343,6 +338,7 @@ function AssistantMessageItem({
  */
 export function ChatView({
   sessionTitle,
+  sessionSwitchKey,
   messages,
   documents,
   isLoadingMessages,
@@ -365,6 +361,19 @@ export function ChatView({
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1024 : true
   )
+  // 宽屏下右侧预览面板可微调宽度（百分比，避免生硬通顶分割线）
+  const [previewWidthPct, setPreviewWidthPct] = useState<number>(46)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const isResizingRef = useRef(false)
+  const stickToBottomRef = useRef<StickToBottomContext | null>(null)
+
+  // 仅当用户主动发送新消息开始流式输出时才滚到底部，切换历史对话保持在顶部
+  const handleSendAndScroll = (question: string) => {
+    onSendMessage(question)
+    requestAnimationFrame(() => {
+      void stickToBottomRef.current?.scrollToBottom("smooth")
+    })
+  }
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)")
@@ -372,6 +381,46 @@ export function ChatView({
     mq.addEventListener("change", onChange)
     return () => mq.removeEventListener("change", onChange)
   }, [])
+
+  // 按 Escape 关闭右侧原文预览面板（不干扰输入框内快捷键）
+  useEffect(() => {
+    if (!previewTarget) return
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === "INPUT" || tag === "TEXTAREA") return
+      onClosePreview()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [previewTarget, onClosePreview])
+
+  // 宽屏无痕拖拽手柄：仅在拖拽时更新右侧卡片宽度
+  const handleResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    isResizingRef.current = true
+    document.body.style.cursor = "col-resize"
+    document.body.style.userSelect = "none"
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (!isResizingRef.current || !containerRef.current) return
+      const rect = containerRef.current.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const rightPct = ((rect.right - moveEvent.clientX) / rect.width) * 100
+      setPreviewWidthPct(Math.min(60, Math.max(32, rightPct)))
+    }
+
+    const onPointerUp = () => {
+      isResizingRef.current = false
+      document.body.style.cursor = ""
+      document.body.style.userSelect = ""
+      window.removeEventListener("pointermove", onPointerMove)
+      window.removeEventListener("pointerup", onPointerUp)
+    }
+
+    window.addEventListener("pointermove", onPointerMove)
+    window.addEventListener("pointerup", onPointerUp)
+  }
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -520,19 +569,6 @@ export function ChatView({
               </DropdownMenu>
             )}
           </div>
-
-          {previewTarget && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClosePreview}
-              className="pointer-events-auto rounded-lg text-muted-foreground hover:text-foreground"
-            >
-              <AppIcon icon={SidebarRightIcon} data-icon="inline-start" />
-              收起原文
-            </Button>
-          )}
         </div>
       </header>
 
@@ -546,7 +582,7 @@ export function ChatView({
 
             <PromptBar
               isStreaming={isStreaming}
-              onSend={onSendMessage}
+              onSend={handleSendAndScroll}
               onStopStreaming={onStopStreaming}
               onUploadFiles={onUploadFiles}
             />
@@ -557,7 +593,7 @@ export function ChatView({
                   key={item.title}
                   variant="ghost"
                   size="sm"
-                  onClick={() => onSendMessage(item.question)}
+                  onClick={() => handleSendAndScroll(item.question)}
                   className="h-10 justify-start gap-3 rounded-xl px-3 text-[14.5px] font-normal text-foreground/45 hover:bg-accent/60 hover:text-foreground"
                 >
                   <AppIcon
@@ -578,7 +614,12 @@ export function ChatView({
       ) : (
         /* 对话态：全高滚动消息流 + 顶部渐隐悬浮顶栏 + 底部渐变模糊悬浮输入框 */
         <div className="relative min-h-0 flex-1">
-          <ChatContainerRoot className="relative h-full w-full">
+          <ChatContainerRoot
+            key={sessionSwitchKey}
+            initial={false}
+            contextRef={stickToBottomRef}
+            className="relative h-full w-full"
+          >
             <ChatContainerContent className="mx-auto w-full max-w-3xl gap-6 px-4 pt-16 pb-36 sm:px-6">
                 {isLoadingMessages ? (
                   <div className="flex flex-col gap-4 pt-4">
@@ -622,6 +663,7 @@ export function ChatView({
                         isStreamingGlobal={isStreaming}
                         copiedId={copiedId}
                         expandedBadcaseId={expandedBadcaseId}
+                        activePreviewTarget={previewTarget}
                         onCopy={(id, text) => void handleCopy(id, text)}
                         onRegenerate={onRegenerate}
                         onRate={handleRate}
@@ -657,7 +699,7 @@ export function ChatView({
             <div className="pointer-events-auto relative mx-auto w-full max-w-3xl">
               <PromptBar
                 isStreaming={isStreaming}
-                onSend={onSendMessage}
+                onSend={handleSendAndScroll}
                 onStopStreaming={onStopStreaming}
                 onUploadFiles={onUploadFiles}
               />
@@ -668,39 +710,75 @@ export function ChatView({
     </div>
   )
 
-  // 桌面端且有预览目标时启用左右可拖拽 Resizable 分屏
-  if (isDesktop && previewTarget) {
-    return (
-      <ResizablePanelGroup orientation="horizontal" className="h-full">
-        <ResizablePanel defaultSize={58} minSize={36}>
-          {chatPane}
-        </ResizablePanel>
-        <ResizableHandle withHandle />
-        <ResizablePanel defaultSize={42} minSize={28}>
-          <PdfPreviewPanel target={previewTarget} onClose={onClosePreview} />
-        </ResizablePanel>
-      </ResizablePanelGroup>
-    )
-  }
-
   return (
-    <>
-      {chatPane}
-      {!isDesktop && (
-        <Sheet
-          open={Boolean(previewTarget)}
-          onOpenChange={(open) => {
-            if (!open) onClosePreview()
-          }}
-        >
-          <SheetContent side="right" className="w-full p-0 sm:max-w-lg">
-            <SheetHeader className="sr-only">
-              <SheetTitle>{previewTarget?.filename ?? "原文预览"}</SheetTitle>
-            </SheetHeader>
-            <PdfPreviewPanel target={previewTarget} onClose={onClosePreview} />
-          </SheetContent>
-        </Sheet>
-      )}
-    </>
+    <div
+      ref={containerRef}
+      className="relative flex h-full w-full min-w-0 overflow-hidden bg-background"
+    >
+      {/* 左侧主对话区：保持稳定挂载，切换预览态时不卸载、不丢失滚动位置 */}
+      <div className="min-w-0 flex-1">{chatPane}</div>
+
+      {/* 宽屏（>= 1024px）：通顶通底平铺分屏 + 纯横向轻微滑入/淡出动效 */}
+      <AnimatePresence initial={false}>
+        {isDesktop && previewTarget && (
+          <motion.aside
+            key="desktop-pdf-preview"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 18 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            style={{ width: `${previewWidthPct}%` }}
+            className="relative h-full min-w-[360px] shrink-0"
+          >
+            {/* 无痕边缘拖拽调宽区（hover 时显现极简短把手） */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整原文预览宽度"
+              onPointerDown={handleResizeStart}
+              className="group absolute inset-y-4 -left-1.5 z-30 flex w-3 cursor-col-resize items-center justify-center"
+            >
+              <div className="h-10 w-1 rounded-full bg-foreground/0 transition-colors duration-150 group-hover:bg-foreground/20 group-active:bg-foreground/35" />
+            </div>
+
+            <PdfPreviewPanel
+              target={previewTarget}
+              onClose={onClosePreview}
+            />
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* 中等及以下视口（< 1024px）：全高覆盖抽屉，完全不挤压左侧对话排版 */}
+      <AnimatePresence>
+        {!isDesktop && previewTarget && (
+          <>
+            <motion.div
+              key="drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={onClosePreview}
+              aria-hidden="true"
+              className="fixed inset-0 z-30 bg-black/20 backdrop-blur-[1px] dark:bg-black/45"
+            />
+            <motion.aside
+              key="drawer-pdf-preview"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 18 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-y-0 right-0 z-40 w-[min(92vw,560px)] shadow-[0_12px_40px_rgba(0,0,0,0.14)] dark:shadow-[0_16px_48px_rgba(0,0,0,0.5)]"
+            >
+              <PdfPreviewPanel
+                target={previewTarget}
+                onClose={onClosePreview}
+              />
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }

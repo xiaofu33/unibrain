@@ -47,6 +47,8 @@ function AppShell() {
   const [conversations, setConversations] = useState<ConversationItem[]>([])
   const [isLoadingConvs, setIsLoadingConvs] = useState(true)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  // 每次主动切换历史会话时递增，用于重置聊天滚动容器停留在顶部而非自动滚底
+  const [sessionSwitchKey, setSessionSwitchKey] = useState(0)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
@@ -124,6 +126,7 @@ function AppShell() {
     abortRef.current?.abort()
     setIsStreaming(false)
     setActiveSessionId(sessionId)
+    setSessionSwitchKey((k) => k + 1)
     setActiveModule("chat")
     setIsLoadingMessages(true)
     try {
@@ -408,6 +411,7 @@ function AppShell() {
         {activeModule === "chat" ? (
           <ChatView
             sessionTitle={currentSessionTitle}
+            sessionSwitchKey={sessionSwitchKey}
             messages={messages}
             documents={documents}
             isLoadingMessages={isLoadingMessages}
