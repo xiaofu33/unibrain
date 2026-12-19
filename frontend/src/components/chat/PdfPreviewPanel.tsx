@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Document, Page, pdfjs } from "react-pdf"
@@ -13,7 +12,6 @@ import "react-pdf/dist/Page/TextLayer.css"
 import {
   Add01Icon,
   ArrowDown01Icon,
-  ArrowUp01Icon,
   Cancel01Icon,
   Download01Icon,
   File02Icon,
@@ -21,6 +19,7 @@ import {
   Remove01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons"
+import { PdfCitationScrubber } from "@/components/chat/PdfCitationScrubber"
 import { AppIcon } from "@/components/ui/app-icon"
 import { Button } from "@/components/ui/button"
 import {
@@ -58,18 +57,32 @@ const SCALE_STEP = 0.15
 const DEFAULT_A4_ASPECT_RATIO = 1.4142
 /** 顶部悬浮胶囊留白偏移（对应 pt-16 = 64px） */
 const TOP_SCROLL_OFFSET = 64
+/** 视口懒渲染缓冲页数：仅挂载当前页及上下各 2 页，远离视口自动卸载 Canvas */
+const RENDER_WINDOW_RADIUS = 2
 
-/** 上下悬浮胶囊与关闭按钮共享的通透磨砂玻璃表面样式（浅色/暗色双态统一） */
-const FLOATING_GLASS_SURFACE_CLASS =
-  "backdrop-blur-xl bg-white/78 text-neutral-800 ring-1 ring-black/10 shadow-[0_8px_24px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:bg-neutral-900/72 dark:text-neutral-100 dark:ring-white/12 dark:shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]"
+/** 共享纯 CSS 镜面玻璃材质（GPU 合成器原生加速，白纸上边界锐利、零 WebGL 空耗） */
+const MIRROR_GLASS_SURFACE_CLASS =
+  "bg-white/75 backdrop-blur-xl backdrop-saturate-180 text-neutral-800 ring-1 ring-black/[0.09] shadow-[0_8px_24px_-4px_rgba(0,0,0,0.08),0_2px_6px_-1px_rgba(0,0,0,0.04),inset_0_1.5px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.04)] dark:bg-neutral-900/75 dark:text-neutral-100 dark:ring-white/[0.12] dark:shadow-[0_8px_28px_-4px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.14)]"
 
-/** 悬浮引用下拉菜单共享的同款通透玻璃表面样式 */
-const FLOATING_GLASS_POPOVER_CLASS =
-  "backdrop-blur-xl bg-white/88 text-neutral-800 ring-1 ring-black/10 shadow-[0_14px_36px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] dark:bg-neutral-900/86 dark:text-neutral-100 dark:ring-white/12 dark:shadow-[0_14px_36px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.12)]"
+/** 镜面玻璃下拉菜单材质（略提不透明度保证浮在密集黑字上文字锐利） */
+const MIRROR_GLASS_POPOVER_CLASS =
+  "bg-white/86 backdrop-blur-xl backdrop-saturate-180 text-neutral-800 ring-1 ring-black/[0.09] shadow-[0_14px_36px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.05),inset_0_1.5px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.04)] dark:bg-neutral-900/86 dark:text-neutral-100 dark:ring-white/[0.12] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.14)]"
 
-/** 悬浮胶囊内通用圆形图标按钮样式 */
-const FLOATING_GLASS_ICON_BTN_CLASS =
-  "inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-black/[0.06] hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-35 dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white"
+/** 镜面玻璃胶囊内通用图标按钮样式 */
+const MIRROR_GLASS_ICON_BTN_CLASS =
+  "inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-black/[0.06] hover:text-neutral-950 disabled:pointer-events-none disabled:opacity-35 dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white"
+
+const DROPDOWN_SPRING = {
+  type: "spring" as const,
+  stiffness: 500,
+  damping: 32,
+}
+
+const BUTTON_SPRING = {
+  type: "spring" as const,
+  stiffness: 520,
+  damping: 28,
+}
 
 interface PdfDocumentProxyLike {
   numPages: number
@@ -116,7 +129,6 @@ function extractHighlightQueries(
       .split(/[·/|>、，,\s]+/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 2)
-    // 优先匹配完整章节路径，再尝试拆分后的关键条款号/小节标题
     const cleaned = sectionPath.replace(/\s+/g, "").trim()
     if (cleaned.length >= 2) candidates.push(cleaned)
     for (const part of parts) {
@@ -146,7 +158,6 @@ function applyTextLayerHighlight(
   )
   if (!textLayer) return null
 
-  // 清除旧高亮
   const prevHighlighted = textLayer.querySelectorAll(".pdf-hit-highlight")
   prevHighlighted.forEach((el) => el.classList.remove("pdf-hit-highlight"))
 
@@ -166,7 +177,6 @@ function applyTextLayerHighlight(
     const query = rawQuery.replace(/\s+/g, "")
     if (query.length < 2) continue
 
-    // 1. 单 span 直接命中
     for (const item of normalizedSpans) {
       if (item.text.length >= 2 && item.text.includes(query)) {
         item.el.classList.add("pdf-hit-highlight")
@@ -175,7 +185,6 @@ function applyTextLayerHighlight(
     }
     if (firstHit) return firstHit
 
-    // 2. 跨相邻 span 拼接命中（中文 PDF 经常把标题拆成多个短 span）
     let concat = ""
     const indexMap: { start: number; end: number; el: HTMLElement }[] = []
     for (const item of normalizedSpans) {
@@ -200,6 +209,78 @@ function applyTextLayerHighlight(
   return firstHit
 }
 
+interface PdfPageCanvasProps {
+  pageNumber: number
+  width: number
+  isTargetPage: boolean
+  highlightQueries: string[]
+  highlightVersion: number
+  getCardEl: () => HTMLDivElement | null
+  onRenderedChange: (rendered: boolean) => void
+  onHighlightHit?: (hitEl: HTMLElement) => void
+}
+
+/** 仅在视口窗口内挂载的 Canvas + TextLayer 子组件，远离视口卸载时自动回收内存并重置渲染态 */
+function PdfPageCanvas({
+  pageNumber,
+  width,
+  isTargetPage,
+  highlightQueries,
+  highlightVersion,
+  getCardEl,
+  onRenderedChange,
+  onHighlightHit,
+}: PdfPageCanvasProps) {
+  const [rendered, setRendered] = useState(false)
+  const [textLayerReady, setTextLayerReady] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      onRenderedChange(false)
+    }
+  }, [onRenderedChange])
+
+  useEffect(() => {
+    if (!textLayerReady) return
+    const hitEl = applyTextLayerHighlight(
+      getCardEl(),
+      isTargetPage ? highlightQueries : []
+    )
+    if (hitEl && isTargetPage) {
+      onHighlightHit?.(hitEl)
+    }
+  }, [
+    textLayerReady,
+    isTargetPage,
+    highlightQueries,
+    highlightVersion,
+    getCardEl,
+    onHighlightHit,
+  ])
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: rendered ? 1 : 0 }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      className={cn(!rendered && "pointer-events-none absolute inset-0")}
+    >
+      <Page
+        pageNumber={pageNumber}
+        width={width}
+        renderTextLayer
+        renderAnnotationLayer
+        loading={null}
+        onRenderSuccess={() => {
+          setRendered(true)
+          onRenderedChange(true)
+        }}
+        onRenderTextLayerSuccess={() => setTextLayerReady(true)}
+      />
+    </motion.div>
+  )
+}
+
 interface PdfPageCardProps {
   pageNumber: number
   width: number
@@ -212,7 +293,7 @@ interface PdfPageCardProps {
   onHighlightHit?: (hitEl: HTMLElement) => void
 }
 
-/** 单页 PDF 悬浮纸张卡片：含真实比例骨架占位、按需挂载、渲染完成平滑显影与文本高亮 */
+/** 单页 PDF 悬浮纸张卡片：固定比例骨架占位 + 视口窗口内按需挂载 Canvas，远离视口自动卸载 */
 function PdfPageCard({
   pageNumber,
   width,
@@ -226,9 +307,10 @@ function PdfPageCard({
 }: PdfPageCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null)
   const [rendered, setRendered] = useState(false)
-  const [textLayerReady, setTextLayerReady] = useState(false)
 
   const estimatedHeight = Math.round(width * aspectRatio)
+  const showCanvas = isNearViewport
+  const isCanvasVisible = showCanvas && rendered
 
   const setRefs = useCallback(
     (el: HTMLDivElement | null) => {
@@ -238,23 +320,7 @@ function PdfPageCard({
     [pageNumber, registerRef]
   )
 
-  // 当目标页或高亮短语更新，且 TextLayer 已就绪时执行高亮并通知滚动居中
-  useEffect(() => {
-    if (!textLayerReady) return
-    const hitEl = applyTextLayerHighlight(
-      cardRef.current,
-      isTargetPage ? highlightQueries : []
-    )
-    if (hitEl && isTargetPage) {
-      onHighlightHit?.(hitEl)
-    }
-  }, [
-    textLayerReady,
-    isTargetPage,
-    highlightQueries,
-    highlightVersion,
-    onHighlightHit,
-  ])
+  const getCardEl = useCallback(() => cardRef.current, [])
 
   return (
     <div
@@ -262,7 +328,7 @@ function PdfPageCard({
       data-page-number={pageNumber}
       style={{
         width,
-        minHeight: rendered ? undefined : estimatedHeight,
+        minHeight: isCanvasVisible ? undefined : estimatedHeight,
       }}
       className={cn(
         "relative mx-auto overflow-hidden rounded-xl bg-white ring-1 ring-black/[0.06] transition-shadow duration-200",
@@ -270,8 +336,8 @@ function PdfPageCard({
         "dark:ring-white/[0.08] dark:shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
       )}
     >
-      {/* 渲染前按真实页面比例的骨架占位，避免深页码跳转高度塌陷与白屏闪烁 */}
-      {!rendered && (
+      {/* 视口外或渲染中均保留等高白纸微骨架占位，避免滚动高度抖动与内存暴涨 */}
+      {!isCanvasVisible && (
         <div
           style={{ height: estimatedHeight }}
           className="flex flex-col gap-4 bg-white p-8 dark:bg-zinc-900/95"
@@ -290,23 +356,17 @@ function PdfPageCard({
         </div>
       )}
 
-      {isNearViewport && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: rendered ? 1 : 0 }}
-          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className={cn(!rendered && "pointer-events-none absolute inset-0")}
-        >
-          <Page
-            pageNumber={pageNumber}
-            width={width}
-            renderTextLayer
-            renderAnnotationLayer
-            loading={null}
-            onRenderSuccess={() => setRendered(true)}
-            onRenderTextLayerSuccess={() => setTextLayerReady(true)}
-          />
-        </motion.div>
+      {showCanvas && (
+        <PdfPageCanvas
+          pageNumber={pageNumber}
+          width={width}
+          isTargetPage={isTargetPage}
+          highlightQueries={highlightQueries}
+          highlightVersion={highlightVersion}
+          getCardEl={getCardEl}
+          onRenderedChange={setRendered}
+          onHighlightHit={onHighlightHit}
+        />
       )}
     </div>
   )
@@ -314,16 +374,16 @@ function PdfPageCard({
 
 interface PdfPreviewPanelProps {
   target: PreviewTarget | null
-  /** 通过顶部引用切换胶囊切换到同回答其他参考来源 */
+  /** 通过顶部引用切换胶囊或右侧刻度尺切换到同回答其他参考来源 */
   onSelectTarget?: (nextTarget: PreviewTarget) => void
   onClose: () => void
 }
 
 /**
  * 极简通顶通底一体化 PDF 原文阅读面板：
- * - 使用 react-pdf（pdfjs-dist）原生 Canvas + TextLayer 渲染，彻底告别 <iframe> 浏览器套壳
- * - 取消整条顶栏与底部厚重暗色遮罩，采用统一的 h-9 通透磨砂玻璃悬浮胶囊体系（左上引用切换 + 右上圆形关闭 + 底部工具栏）
- * - 左上角页码、底部页码与左侧激活引用胶囊绑定单一页码真相源，配合程序化滚动锁杜绝页码不同步与回跳
+ * - 纯 CSS 镜面玻璃（GPU 合成器原生加速，零 WebGL 空耗）+ motion/react 弹簧微交互
+ * - 右侧极简纯平「引用刻度尺」接管全本页码进度、AI 引用分布与按住拖动切页
+ * - 视口窗口化懒渲染（仅挂载当前页及上下各 2 页 Canvas），配合防抖 ResizeObserver 保证顺滑滚动
  */
 export function PdfPreviewPanel({
   target,
@@ -349,7 +409,6 @@ export function PdfPreviewPanel({
     aspectRatio: number
     loadError: string | null
     isDocLoading: boolean
-    mountedPages: Set<number>
   }>(() => ({
     docUrl: baseUrl,
     numPages: 0,
@@ -358,14 +417,9 @@ export function PdfPreviewPanel({
     aspectRatio: DEFAULT_A4_ASPECT_RATIO,
     loadError: null,
     isDocLoading: Boolean(baseUrl),
-    mountedPages: new Set([
-      Math.max(1, initialPage - 1),
-      initialPage,
-      initialPage + 1,
-    ]),
   }))
 
-  // 切换不同文档或同文档切页时在渲染期同步状态（避免在 useEffect 中同步 setState）
+  // 切换不同文档或同文档切页时在渲染期同步状态
   const [prevBaseUrl, setPrevBaseUrl] = useState(baseUrl)
   const [prevJumpToken, setPrevJumpToken] = useState(
     `${baseUrl}|${initialPage}|${target?.citationKey ?? ""}`
@@ -385,11 +439,6 @@ export function PdfPreviewPanel({
       aspectRatio: DEFAULT_A4_ASPECT_RATIO,
       loadError: null,
       isDocLoading: Boolean(baseUrl),
-      mountedPages: new Set([
-        Math.max(1, initialPage - 1),
-        initialPage,
-        initialPage + 1,
-      ]),
     })
   } else if (currentJumpToken !== prevJumpToken) {
     setPrevJumpToken(currentJumpToken)
@@ -399,35 +448,18 @@ export function PdfPreviewPanel({
         prev.numPages > 0
           ? Math.min(Math.max(1, initialPage), prev.numPages)
           : initialPage
-      const nextMounted = new Set(prev.mountedPages)
-      nextMounted.add(Math.max(1, clamped - 1))
-      nextMounted.add(clamped)
-      nextMounted.add(
-        prev.numPages > 0 ? Math.min(prev.numPages, clamped + 1) : clamped + 1
-      )
       return {
         ...prev,
         currentPage: clamped,
-        mountedPages: nextMounted,
       }
     })
   }
 
-  const {
-    numPages,
-    currentPage,
-    scale,
-    aspectRatio,
-    loadError,
-    isDocLoading,
-    mountedPages,
-  } = docState
+  const { numPages, currentPage, scale, aspectRatio, loadError } = docState
   const targetPage =
     numPages > 0 ? Math.min(Math.max(1, initialPage), numPages) : initialPage
 
-  // 页码编辑态与顶部引用下拉菜单展开态
-  const [isEditingPage, setIsEditingPage] = useState(false)
-  const [pageInput, setPageInput] = useState(String(initialPage))
+  // 顶部引用下拉菜单展开态
   const [isCitationMenuOpen, setIsCitationMenuOpen] = useState(false)
   const citationDropdownRef = useRef<HTMLDivElement | null>(null)
 
@@ -437,7 +469,7 @@ export function PdfPreviewPanel({
   )
   const canSwitchCitation = citations.length > 1 && Boolean(onSelectTarget)
 
-  // 点击外部或按 Escape 时关闭顶部引用下拉菜单（按 Escape 时阻止冒泡避免误关整个面板）
+  // 点击外部或按 Escape 时关闭顶部引用下拉菜单（按 Escape 阻止冒泡避免误关面板）
   useEffect(() => {
     if (!isCitationMenuOpen) return
     const handlePointerDown = (e: MouseEvent) => {
@@ -471,7 +503,7 @@ export function PdfPreviewPanel({
     return true
   }
 
-  /** 从顶部下拉菜单切换引用来源 */
+  /** 从顶部下拉菜单或右侧引用刻度尺切换引用来源 */
   const handleSelectCitationItem = useCallback(
     (item: PreviewCitationItem) => {
       setIsCitationMenuOpen(false)
@@ -487,7 +519,7 @@ export function PdfPreviewPanel({
     [onSelectTarget, citations]
   )
 
-  // 容器宽度动态测量（ResizeObserver）
+  // 容器宽度动态测量（首次立即测量，后续 resize 120ms 防抖避免拖拽分屏时频繁重绘 Canvas）
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const [containerWidth, setContainerWidth] = useState<number>(520)
 
@@ -528,7 +560,6 @@ export function PdfPreviewPanel({
     }
   }, [])
 
-  // 卸载时清理定时器与 rAF
   useEffect(() => {
     return () => {
       if (unlockTimerRef.current !== null) {
@@ -540,21 +571,34 @@ export function PdfPreviewPanel({
     }
   }, [])
 
-  // 监听滚动容器宽度变化，实时调整 PDF 渲染宽度
+  // ResizeObserver 防抖监听，保证分屏拖拽与窗口缩放时不会连续重绘多页 PDF Canvas
   useEffect(() => {
     const el = scrollContainerRef.current
     if (!el) return
-    const updateWidth = () => {
+    let debounceTimer: number | null = null
+
+    const initialWidth = el.clientWidth
+    if (initialWidth > 0) setContainerWidth(initialWidth)
+
+    const observer = new ResizeObserver(() => {
       const next = el.clientWidth
-      if (next > 0) setContainerWidth(next)
-    }
-    updateWidth()
-    const observer = new ResizeObserver(updateWidth)
+      if (next <= 0) return
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer)
+      }
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null
+        setContainerWidth((prev) => (Math.abs(prev - next) >= 2 ? next : prev))
+      }, 120)
+    })
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer)
+      observer.disconnect()
+    }
   }, [])
 
-  /** 基于滚动画布直接计算目标页纵坐标并精准滚动（不受外部动效 transform 干扰） */
+  /** 基于滚动画布直接计算目标页纵坐标并精准滚动 */
   const scrollContainerToPage = useCallback(
     (page: number, behavior: ScrollBehavior) => {
       const container = scrollContainerRef.current
@@ -568,7 +612,7 @@ export function PdfPreviewPanel({
         pageRect.top - containerRect.top + container.scrollTop - TOP_SCROLL_OFFSET
       )
 
-      lockProgrammaticScroll(behavior === "smooth" ? 720 : 420)
+      lockProgrammaticScroll(behavior === "smooth" ? 720 : 280)
       container.scrollTo({ top: targetTop, behavior })
       return true
     },
@@ -580,7 +624,6 @@ export function PdfPreviewPanel({
     if (!baseUrl) return
 
     if (numPages === 0) {
-      // 切换不同文档或首次打开加载中：清理旧 ref，预设直达目标页任务（不从第 1 页晃眼滚过去）
       pageRefs.current.clear()
       pendingScrollRef.current = { page: initialPage, behavior: "instant" }
       lockProgrammaticScroll(1200)
@@ -592,7 +635,6 @@ export function PdfPreviewPanel({
     const behavior: ScrollBehavior =
       pending && pending.page === clamped ? pending.behavior : "smooth"
 
-    // 等待本轮渲染完成（确保全部页占位 DOM 与最新 aspectRatio 均已布局到位）
     const rafId = requestAnimationFrame(() => {
       if (scrollContainerToPage(clamped, behavior)) {
         pendingScrollRef.current = null
@@ -626,15 +668,8 @@ export function PdfPreviewPanel({
         currentPage: desired,
         isDocLoading: false,
         loadError: null,
-        mountedPages: new Set([
-          Math.max(1, desired - 1),
-          desired,
-          Math.min(total, desired + 1),
-        ]),
       }))
-      setPageInput(String(desired))
 
-      // 读取首页真实 viewport 比例，避免非标准 A4 文档在深页码定位时发生高度偏移
       if (pdf.getPage) {
         void pdf
           .getPage(1)
@@ -665,40 +700,7 @@ export function PdfPreviewPanel({
     }))
   }, [])
 
-  // 仅用于近视口懒挂载（不负责页码回写，彻底消除初始化竞态）
-  useEffect(() => {
-    const root = scrollContainerRef.current
-    if (!root || numPages === 0 || effectiveViewMode !== "pdf") return
-
-    const mountObserver = new IntersectionObserver(
-      (entries) => {
-        setDocState((prev) => {
-          let changed = false
-          const next = new Set(prev.mountedPages)
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue
-            const p = Number((entry.target as HTMLElement).dataset.pageNumber)
-            if (p && !next.has(p)) {
-              next.add(p)
-              changed = true
-            }
-          }
-          return changed ? { ...prev, mountedPages: next } : prev
-        })
-      },
-      { root, rootMargin: "900px 0px" }
-    )
-
-    for (const el of pageRefs.current.values()) {
-      mountObserver.observe(el)
-    }
-
-    return () => {
-      mountObserver.disconnect()
-    }
-  }, [numPages, baseUrl, effectiveViewMode])
-
-  /** 滚动回调：非程序化滚动时根据视口中线精准同步单一页码状态 */
+  /** 滚动回调（rAF 节流）：同步单一页码真相源，驱动顶部页码、右侧刻度尺与 ±2 页视口懒渲染窗口 */
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current
     if (!container) return
@@ -754,21 +756,16 @@ export function PdfPreviewPanel({
     []
   )
 
-  /** 底部胶囊翻页 / 输入跳转（平滑滚动） */
+  /** 刻度尺点击平滑跳转或按住拖动即时切页 */
   const scrollToPage = useCallback(
-    (page: number) => {
+    (page: number, behavior: ScrollBehavior = "smooth") => {
       if (numPages <= 0) return
       const clamped = Math.min(Math.max(1, page), numPages)
-      setDocState((prev) => {
-        const next = new Set(prev.mountedPages)
-        next.add(Math.max(1, clamped - 1))
-        next.add(clamped)
-        next.add(Math.min(numPages, clamped + 1))
-        return { ...prev, currentPage: clamped, mountedPages: next }
-      })
-      setPageInput(String(clamped))
+      setDocState((prev) =>
+        prev.currentPage === clamped ? prev : { ...prev, currentPage: clamped }
+      )
       requestAnimationFrame(() => {
-        scrollContainerToPage(clamped, "smooth")
+        scrollContainerToPage(clamped, behavior)
       })
     },
     [numPages, scrollContainerToPage]
@@ -808,26 +805,6 @@ export function PdfPreviewPanel({
     }))
   const handleResetZoom = () => setDocState((prev) => ({ ...prev, scale: 1 }))
 
-  const handlePageInputCommit = () => {
-    setIsEditingPage(false)
-    const parsed = Number.parseInt(pageInput.trim(), 10)
-    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= numPages) {
-      scrollToPage(parsed)
-    } else {
-      setPageInput(String(currentPage))
-    }
-  }
-
-  const handlePageInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault()
-      handlePageInputCommit()
-    } else if (e.key === "Escape") {
-      setIsEditingPage(false)
-      setPageInput(String(currentPage))
-    }
-  }
-
   const handleDownload = () => {
     if (!baseUrl) return
     const a = document.createElement("a")
@@ -841,7 +818,6 @@ export function PdfPreviewPanel({
     document.body.removeChild(a)
   }
 
-  // 实时拼接当前阅读页的新标签页打开链接
   const currentOpenInNewTabUrl =
     baseUrl && currentPage > 1 ? `${baseUrl}#page=${currentPage}` : openInNewTabUrl
 
@@ -849,8 +825,11 @@ export function PdfPreviewPanel({
     .replace(/\.pdf$/i, "")
     .trim()
 
-  // 计算自适应渲染宽度（四周留出适度呼吸边距，防止横向溢出）
-  const basePageWidth = Math.max(240, Math.min(containerWidth - 40, 880))
+  const pageCounterText =
+    numPages > 0 ? `${currentPage} / ${numPages}` : `第 ${currentPage} 页`
+
+  // 为左右安全留白（px-10 = 40px×2）预留通道，确保右侧刻度尺绝不压到纸张文字
+  const basePageWidth = Math.max(240, Math.min(containerWidth - 80, 880))
   const renderedPageWidth = Math.round(basePageWidth * scale)
   const pageNumbers = useMemo(
     () => Array.from({ length: numPages }, (_, i) => i + 1),
@@ -865,40 +844,38 @@ export function PdfPreviewPanel({
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-[#F7F7F8]/85 via-[#F7F7F8]/35 to-transparent dark:from-[oklch(0.155_0.003_285.823)]/85 dark:via-[oklch(0.155_0.003_285.823)]/35"
       />
 
-      {/* 顶部通透悬浮双胶囊区：左上引用切换胶囊 + 右上独立圆形关闭按钮（统一 h-9） */}
+      {/* 顶部悬浮区：左上纯 CSS 镜面玻璃引用切换胶囊 + 右上圆形镜面玻璃关闭键 */}
       <header className="pointer-events-none absolute inset-x-0 top-3 z-20 flex items-center justify-between gap-2.5 px-3.5">
-        {/* 左上角：通透引用切换胶囊（多引用可下拉切换，单引用静态展示） */}
+        {/* 左上角：无红底 PDF 标，引用切换胶囊 */}
         <div
           ref={citationDropdownRef}
-          className="pointer-events-auto relative min-w-0 max-w-[calc(100%-48px)]"
+          className="pointer-events-auto relative min-w-0 max-w-[calc(100%-52px)]"
         >
           {canSwitchCitation ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={BUTTON_SPRING}
                   onClick={() => setIsCitationMenuOpen((prev) => !prev)}
                   aria-expanded={isCitationMenuOpen}
                   aria-haspopup="listbox"
-                  aria-label={`切换参考来源，当前：${target?.filename ?? "原文预览"} 第 ${currentPage} 页`}
+                  aria-label={`切换参考来源，当前：${target?.filename ?? "原文预览"} ${pageCounterText}`}
                   className={cn(
-                    "flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-2.5 text-[13px] font-medium transition-colors",
-                    FLOATING_GLASS_SURFACE_CLASS,
-                    "hover:bg-white/92 dark:hover:bg-neutral-900/86"
+                    "flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+                    MIRROR_GLASS_SURFACE_CLASS,
+                    "hover:bg-white/88 dark:hover:bg-neutral-900/88"
                   )}
                 >
-                  <span className="shrink-0 rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-red-600 dark:bg-red-500/15 dark:text-red-400">
-                    PDF
-                  </span>
-                  <span className="max-w-[220px] truncate sm:max-w-[280px]">
+                  <span className="max-w-[200px] truncate sm:max-w-[260px]">
                     {displayFilename}
                   </span>
                   <span className="shrink-0 text-neutral-400 dark:text-neutral-500">
                     ·
                   </span>
                   <span className="shrink-0 text-[12.5px] text-neutral-600 tabular-nums dark:text-neutral-300">
-                    第 {currentPage} 页
+                    {pageCounterText}
                   </span>
                   <AppIcon
                     icon={ArrowDown01Icon}
@@ -921,14 +898,11 @@ export function PdfPreviewPanel({
               <TooltipTrigger asChild>
                 <div
                   className={cn(
-                    "flex h-9 max-w-full items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-[13px] font-medium select-none",
-                    FLOATING_GLASS_SURFACE_CLASS
+                    "flex h-9 max-w-full items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium select-none",
+                    MIRROR_GLASS_SURFACE_CLASS
                   )}
                 >
-                  <span className="shrink-0 rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-red-600 dark:bg-red-500/15 dark:text-red-400">
-                    PDF
-                  </span>
-                  <span className="max-w-[240px] truncate sm:max-w-[300px]">
+                  <span className="max-w-[220px] truncate sm:max-w-[280px]">
                     {displayFilename}
                   </span>
                   {target && (
@@ -937,7 +911,7 @@ export function PdfPreviewPanel({
                         ·
                       </span>
                       <span className="shrink-0 text-[12.5px] text-neutral-600 tabular-nums dark:text-neutral-300">
-                        第 {currentPage} 页
+                        {pageCounterText}
                       </span>
                     </>
                   )}
@@ -951,19 +925,19 @@ export function PdfPreviewPanel({
             </Tooltip>
           )}
 
-          {/* 同款通透玻璃材质的引用切换下拉菜单 */}
+          {/* 同款镜面玻璃引用切换下拉菜单（motion/react 弹簧弹出） */}
           <AnimatePresence>
             {canSwitchCitation && isCitationMenuOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={DROPDOWN_SPRING}
                 role="listbox"
                 aria-label="切换参考来源"
                 className={cn(
                   "absolute top-full left-0 z-30 mt-2 w-[316px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl p-1.5",
-                  FLOATING_GLASS_POPOVER_CLASS
+                  MIRROR_GLASS_POPOVER_CLASS
                 )}
               >
                 <div className="px-2.5 py-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
@@ -1021,13 +995,13 @@ export function PdfPreviewPanel({
           </AnimatePresence>
         </div>
 
-        {/* 右上角：独立圆形通透关闭按钮（h-9 w-9，与左侧胶囊同材质） */}
+        {/* 右上角：可选精排切换 + 圆形镜面玻璃关闭按钮 */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">
           {hasReadableSnippet && (
             <div
               className={cn(
                 "inline-flex h-9 items-center rounded-full p-1 text-[11.5px]",
-                FLOATING_GLASS_SURFACE_CLASS
+                MIRROR_GLASS_SURFACE_CLASS
               )}
             >
               <button
@@ -1061,13 +1035,15 @@ export function PdfPreviewPanel({
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 aria-label="关闭原文预览"
                 onClick={onClose}
                 className={cn(
                   "inline-flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors",
-                  FLOATING_GLASS_SURFACE_CLASS,
-                  "text-neutral-600 hover:bg-white/92 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-900/86 dark:hover:text-white"
+                  MIRROR_GLASS_SURFACE_CLASS,
+                  "hover:bg-white/88 hover:text-neutral-950 dark:hover:bg-neutral-900/88 dark:hover:text-white"
                 )}
               >
                 <AppIcon
@@ -1082,13 +1058,13 @@ export function PdfPreviewPanel({
         </div>
       </header>
 
-      {/* 画布滚动区：切换不同文档时内部 160ms 轻微纵向淡入 */}
+      {/* 画布滚动区：弱化隐藏原生滚动条（由右侧引用刻度尺接管），左右预留安全通道 */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
         onWheel={releaseProgrammaticScroll}
         onTouchStart={releaseProgrammaticScroll}
-        className="relative min-h-0 flex-1 overflow-auto"
+        className="relative min-h-0 flex-1 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <AnimatePresence mode="wait" initial={false}>
           {!target ? (
@@ -1140,7 +1116,7 @@ export function PdfPreviewPanel({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="px-4 pt-16 pb-20 sm:px-5"
+              className="px-10 pt-16 pb-20"
             >
               {loadError ? (
                 <div className="mx-auto mt-10 max-w-sm rounded-xl border border-border bg-background p-6 text-center shadow-xs">
@@ -1196,20 +1172,25 @@ export function PdfPreviewPanel({
                   }
                   className="flex flex-col gap-4"
                 >
-                  {pageNumbers.map((pageNumber) => (
-                    <PdfPageCard
-                      key={`${baseUrl}-${pageNumber}`}
-                      pageNumber={pageNumber}
-                      width={renderedPageWidth}
-                      aspectRatio={aspectRatio}
-                      isNearViewport={mountedPages.has(pageNumber)}
-                      isTargetPage={pageNumber === targetPage}
-                      highlightQueries={highlightQueries}
-                      highlightVersion={highlightVersion}
-                      registerRef={registerPageRef}
-                      onHighlightHit={handleHighlightHit}
-                    />
-                  ))}
+                  {pageNumbers.map((pageNumber) => {
+                    // 仅挂载当前页及上下各 2 页，远离视口自动卸载 Canvas 释放显存与主线程开销
+                    const isNearViewport =
+                      Math.abs(pageNumber - currentPage) <= RENDER_WINDOW_RADIUS
+                    return (
+                      <PdfPageCard
+                        key={`${baseUrl}-${pageNumber}`}
+                        pageNumber={pageNumber}
+                        width={renderedPageWidth}
+                        aspectRatio={aspectRatio}
+                        isNearViewport={isNearViewport}
+                        isTargetPage={pageNumber === targetPage}
+                        highlightQueries={highlightQueries}
+                        highlightVersion={highlightVersion}
+                        registerRef={registerPageRef}
+                        onHighlightHit={handleHighlightHit}
+                      />
+                    )
+                  })}
                 </Document>
               )}
             </motion.div>
@@ -1217,7 +1198,21 @@ export function PdfPreviewPanel({
         </AnimatePresence>
       </div>
 
-      {/* 视口最底缘极克制的 20px 透明羽化（撤掉厚重暗色雾状遮罩，保持纸张边缘干脆通透） */}
+      {/* 右侧边缘：纯平极简「引用刻度尺」（零遮挡，支持磁吸预览、点击跳转与按住拖动切页） */}
+      {target && effectiveViewMode === "pdf" && !loadError && numPages > 1 && (
+        <PdfCitationScrubber
+          numPages={numPages}
+          currentPage={currentPage}
+          currentDocBaseUrl={baseUrl}
+          citations={citations}
+          onJumpToPage={scrollToPage}
+          onSelectCitation={
+            onSelectTarget ? handleSelectCitationItem : undefined
+          }
+        />
+      )}
+
+      {/* 视口最底缘极克制的 20px 透明羽化（无厚重黑雾遮罩） */}
       {target && effectiveViewMode === "pdf" && !loadError && (
         <div
           aria-hidden="true"
@@ -1225,115 +1220,27 @@ export function PdfPreviewPanel({
         />
       )}
 
-      {/* 底部居中同材质通透磨砂玻璃工具栏胶囊（统一 h-9，与顶部胶囊完全对齐） */}
+      {/* 底部居中：纯 CSS 镜面玻璃精简 5 键控制胶囊（缩放 + 新标签打开 + 下载） */}
       {target && effectiveViewMode === "pdf" && !loadError && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{
-            delay: 0.06,
-            duration: 0.24,
-            ease: [0.22, 1, 0.36, 1],
-          }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           className={cn(
-            "pointer-events-auto absolute bottom-3.5 left-1/2 z-20 flex h-9 -translate-x-1/2 items-center gap-0.5 rounded-full px-1.5",
-            FLOATING_GLASS_SURFACE_CLASS
+            "pointer-events-auto absolute bottom-3.5 left-1/2 z-20 flex h-9 -translate-x-1/2 items-center gap-0.5 rounded-full px-1.5 select-none",
+            MIRROR_GLASS_SURFACE_CLASS
           )}
         >
-          {/* 上一页 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
-                disabled={isDocLoading || currentPage <= 1}
-                aria-label="上一页"
-                onClick={() => scrollToPage(currentPage - 1)}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
-              >
-                <AppIcon
-                  icon={ArrowUp01Icon}
-                  strokeWidth={1.75}
-                  className="size-[15px]"
-                />
-              </motion.button>
-            </TooltipTrigger>
-            <TooltipContent>上一页</TooltipContent>
-          </Tooltip>
-
-          {/* 当前页 / 总页数（等宽数字，点击可输入页码跳转） */}
-          <div className="flex items-center px-1 text-xs tabular-nums select-none">
-            {isEditingPage ? (
-              <input
-                type="text"
-                inputMode="numeric"
-                autoFocus
-                value={pageInput}
-                onChange={(e) =>
-                  setPageInput(e.target.value.replace(/[^\d]/g, ""))
-                }
-                onBlur={handlePageInputCommit}
-                onKeyDown={handlePageInputKeyDown}
-                aria-label="输入目标页码"
-                className="h-5 w-9 rounded-md border border-black/15 bg-white/90 text-center text-xs font-medium text-neutral-900 tabular-nums focus:ring-1 focus:ring-ring focus:outline-none dark:border-white/20 dark:bg-neutral-800 dark:text-neutral-100"
-              />
-            ) : (
-              <button
-                type="button"
-                disabled={numPages <= 0}
-                onClick={() => {
-                  setPageInput(String(currentPage))
-                  setIsEditingPage(true)
-                }}
-                title="点击输入页码跳转"
-                className="h-6 min-w-6 cursor-pointer rounded-md px-1 text-center font-medium transition-colors hover:bg-black/[0.06] disabled:pointer-events-none dark:hover:bg-white/[0.1]"
-              >
-                {numPages > 0 ? currentPage : "–"}
-              </button>
-            )}
-            <span className="mx-0.5 text-neutral-400 dark:text-neutral-500">
-              /
-            </span>
-            <span className="min-w-5 text-center text-neutral-500 dark:text-neutral-400">
-              {numPages > 0 ? numPages : "–"}
-            </span>
-          </div>
-
-          {/* 下一页 */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.95 }}
-                disabled={
-                  isDocLoading || numPages === 0 || currentPage >= numPages
-                }
-                aria-label="下一页"
-                onClick={() => scrollToPage(currentPage + 1)}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
-              >
-                <AppIcon
-                  icon={ArrowDown01Icon}
-                  strokeWidth={1.75}
-                  className="size-[15px]"
-                />
-              </motion.button>
-            </TooltipTrigger>
-            <TooltipContent>下一页</TooltipContent>
-          </Tooltip>
-
-          <div className="mx-1 h-3.5 w-px bg-black/10 dark:bg-white/12" />
-
-          {/* 缩小 */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 disabled={scale <= MIN_SCALE}
                 aria-label="缩小"
                 onClick={handleZoomOut}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
+                className={MIRROR_GLASS_ICON_BTN_CLASS}
               >
                 <AppIcon
                   icon={Remove01Icon}
@@ -1345,15 +1252,15 @@ export function PdfPreviewPanel({
             <TooltipContent>缩小</TooltipContent>
           </Tooltip>
 
-          {/* 缩放比例（点击重置 100%） */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 onClick={handleResetZoom}
-                aria-label="重置缩放比例"
-                className="h-6 min-w-[42px] cursor-pointer rounded-md px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.1]"
+                aria-label="重置缩放为适应宽度"
+                className="h-7 min-w-[44px] cursor-pointer rounded-full px-1.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.1]"
               >
                 {Math.round(scale * 100)}%
               </motion.button>
@@ -1361,16 +1268,16 @@ export function PdfPreviewPanel({
             <TooltipContent>重置为适应宽度</TooltipContent>
           </Tooltip>
 
-          {/* 放大 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 disabled={scale >= MAX_SCALE}
                 aria-label="放大"
                 onClick={handleZoomIn}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
+                className={MIRROR_GLASS_ICON_BTN_CLASS}
               >
                 <AppIcon
                   icon={Add01Icon}
@@ -1384,12 +1291,12 @@ export function PdfPreviewPanel({
 
           <div className="mx-1 h-3.5 w-px bg-black/10 dark:bg-white/12" />
 
-          {/* 新标签页打开原件 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 aria-label="在新标签页打开原件"
                 onClick={() => {
                   window.open(
@@ -1398,7 +1305,7 @@ export function PdfPreviewPanel({
                     "noopener,noreferrer"
                   )
                 }}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
+                className={MIRROR_GLASS_ICON_BTN_CLASS}
               >
                 <AppIcon
                   icon={LinkSquare02Icon}
@@ -1410,15 +1317,15 @@ export function PdfPreviewPanel({
             <TooltipContent>新标签页打开原件</TooltipContent>
           </Tooltip>
 
-          {/* 下载原件 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BUTTON_SPRING}
                 aria-label="下载原件"
                 onClick={handleDownload}
-                className={FLOATING_GLASS_ICON_BTN_CLASS}
+                className={MIRROR_GLASS_ICON_BTN_CLASS}
               >
                 <AppIcon
                   icon={Download01Icon}

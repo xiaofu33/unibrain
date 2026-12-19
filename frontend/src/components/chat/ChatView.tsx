@@ -723,10 +723,10 @@ export function ChatView({
         {isDesktop && previewTarget && (
           <motion.aside
             key="desktop-pdf-preview"
-            initial={{ opacity: 0, x: 24 }}
+            initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 18 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, x: 20 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             style={{ width: `${previewWidthPct}%` }}
             className="relative h-full min-w-[360px] shrink-0"
           >
