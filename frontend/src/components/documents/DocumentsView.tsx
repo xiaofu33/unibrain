@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertCircleIcon,
   Archive02Icon,
-  CheckmarkCircle02Icon,
   Clock01Icon,
   Delete02Icon,
-  File02Icon,
   FolderLibraryIcon,
   GitBranchIcon,
   RefreshIcon,
@@ -89,15 +87,15 @@ const ACTIVE_TASK_STATUSES = new Set([
 function getTaskStageLabel(status: string): string {
   switch (status) {
     case "pending":
-      return "排队等待 Worker"
+      return "排队中"
     case "parsing":
-      return "版面解析与增强"
+      return "解析中"
     case "embedding":
-      return "向量化编码中"
+      return "向量化中"
     case "indexing":
-      return "影子写入双库"
+      return "写入索引中"
     case "switching":
-      return "蓝绿原子切换"
+      return "切换生效中"
     case "completed":
       return "已生效"
     case "failed":
@@ -129,7 +127,7 @@ function getDocStatusMeta(status: string): {
     case "":
       return { label: "生效中", variant: "secondary" }
     case "indexing":
-      return { label: "影子入库中", variant: "outline" }
+      return { label: "入库中", variant: "outline" }
     case "deprecated":
       return { label: "已废止", variant: "outline" }
     case "failed":
@@ -233,11 +231,11 @@ export function DocumentsView({
         shouldRefresh = true
         if (task.status === "completed") {
           toast.success(
-            `「${task.filename || task.doc_id}」${getEventTypeLabel(task.event_type)}已热切换生效`
+            `「${task.filename || task.doc_id}」已${getEventTypeLabel(task.event_type)}并生效`
           )
         } else if (task.status === "failed") {
           toast.error(
-            `「${task.filename || task.doc_id}」处理失败：${task.error_message || "请查看 Worker 日志"}`
+            `「${task.filename || task.doc_id}」处理失败：${task.error_message || "请稍后重试"}`
           )
         }
       }
@@ -278,7 +276,7 @@ export function DocumentsView({
       : undefined
     const actionLabel = targetGroup
       ? `正在为「${targetGroup.title || targetGroup.filename}」提交新版本...`
-      : `正在提交「${file.name}」至异步发布队列...`
+      : `正在提交「${file.name}」...`
     const toastId = toast.loading(actionLabel)
 
     try {
@@ -287,7 +285,7 @@ export function DocumentsView({
         toast.info(res.message, { id: toastId })
       } else {
         toast.success(
-          `已进入 RocketMQ 热更新队列（rev #${res.revision_seq}），后台将执行影子入库与蓝绿切换`,
+          `已提交处理（rev #${res.revision_seq}），完成后自动生效`,
           { id: toastId }
         )
         if (res.task_id) {
@@ -413,7 +411,7 @@ export function DocumentsView({
             ) : (
               <AppIcon icon={Upload04Icon} data-icon="inline-start" />
             )}
-            {isSubmitting ? "提交队列中..." : "发布新制度"}
+            {isSubmitting ? "发布中..." : "发布新制度"}
           </Button>
           <input
             ref={fileInputRef}
@@ -459,54 +457,38 @@ export function DocumentsView({
               }
             }}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-sidebar/70 p-4 transition-colors hover:bg-accent/50 sm:flex-row",
+              "flex cursor-pointer flex-col items-start justify-between gap-3 rounded-lg border border-dashed border-border bg-sidebar/70 p-4 transition-colors hover:bg-accent/50 sm:flex-row sm:items-center",
               isDragging && "border-primary bg-accent"
             )}
           >
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground">
-                {isSubmitting ? (
-                  <Spinner />
-                ) : (
-                  <AppIcon icon={Upload04Icon} className="size-4" />
-                )}
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium text-foreground">
-                  {isSubmitting
-                    ? "正在投递 RocketMQ 异步发布事件..."
-                    : "拖拽审批通过的制度文档到此处，或点击选择文件发布"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  经 RocketMQ 顺序队列异步解析与蓝绿热切换，更新期间线上检索零中断，历史版本自动归档
-                </span>
-              </div>
+            <div className="flex items-center gap-2">
+              {isSubmitting && <Spinner className="size-4 shrink-0" />}
+              <span className="text-sm font-medium text-foreground">
+                {isSubmitting
+                  ? "正在提交发布..."
+                  : "拖拽制度文档到此处，或点击选择文件"}
+              </span>
             </div>
-            <Badge variant="outline" className="shrink-0">
-              PDF · DOCX · TXT
-            </Badge>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              支持 PDF、DOCX、TXT
+            </span>
           </div>
 
-          {/* 异步热更新任务实时进度区（仅在有进行中或近期失败任务时出现） */}
+          {/* 文档处理进度区（仅在有进行中或近期失败任务时出现） */}
           {visibleTasks.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-                  {hasActiveTasks ? (
-                    <Spinner className="size-3.5" />
-                  ) : (
-                    <AppIcon
-                      icon={AlertCircleIcon}
-                      className="size-3.5 text-destructive"
-                    />
-                  )}
-                  <span>热更新异步队列状态</span>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  RocketMQ 5.x · 蓝绿切换
-                </span>
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                {hasActiveTasks ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <AppIcon
+                    icon={AlertCircleIcon}
+                    className="size-3.5 text-destructive"
+                  />
+                )}
+                <span>文档处理进度</span>
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {visibleTasks.map((task) => {
                   const isRunning = ACTIVE_TASK_STATUSES.has(task.status)
                   const isFailed = task.status === "failed"
@@ -556,12 +538,12 @@ export function DocumentsView({
               <Input
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder="按文件名、标题或版本号搜索制度文档..."
+                placeholder="搜索文件名、标题或版本号"
                 className="pl-8 text-sm"
               />
             </div>
             <span className="shrink-0 text-xs text-muted-foreground">
-              共显示{" "}
+              共{" "}
               <span className="font-mono font-medium tabular-nums text-foreground">
                 {filteredDocs.length}
               </span>{" "}
@@ -578,7 +560,7 @@ export function DocumentsView({
                 ))}
               </div>
             ) : filteredDocs.length === 0 ? (
-              <Empty className="border-0 py-14">
+              <Empty className="border-0 py-16">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <AppIcon icon={FolderLibraryIcon} tone="subtle" />
@@ -589,7 +571,7 @@ export function DocumentsView({
                   <EmptyDescription className="text-xs">
                     {keyword
                       ? "请尝试更换搜索关键词"
-                      : "点击上方「发布新制度」按钮导入第一份企业制度 PDF"}
+                      : "拖入文件或使用「发布新制度」上传第一份制度文档"}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -610,39 +592,31 @@ export function DocumentsView({
                     return (
                       <TableRow key={doc.doc_id || doc.filename}>
                         <TableCell className="overflow-hidden">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <AppIcon
-                              icon={File02Icon}
-                              tone="subtle"
-                              className="size-4 shrink-0 text-muted-foreground"
-                            />
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span
+                              className="truncate font-medium text-foreground"
+                              title={doc.filename}
+                            >
+                              {doc.filename}
+                            </span>
+                            {doc.summary && (
                               <span
-                                className="truncate font-medium text-foreground"
-                                title={doc.filename}
+                                className="truncate text-xs text-muted-foreground"
+                                title={doc.summary}
                               >
-                                {doc.filename}
+                                {doc.summary}
                               </span>
-                              {doc.summary && (
-                                <span
-                                  className="truncate text-xs text-muted-foreground"
-                                  title={doc.summary}
-                                >
-                                  {doc.summary}
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="overflow-hidden">
-                          <div className="flex min-w-0 flex-col items-start gap-1 text-xs text-muted-foreground">
-                            <Badge
-                              variant="outline"
-                              className="block max-w-full truncate font-mono"
+                          <div className="flex min-w-0 flex-col items-start gap-0.5 text-xs text-muted-foreground">
+                            <span
+                              className="max-w-full truncate font-mono text-foreground"
                               title={doc.version || "v1"}
                             >
                               {doc.version || "v1"}
-                            </Badge>
+                            </span>
                             <span className="font-mono tabular-nums">
                               {doc.parent_count} 父 / {doc.child_count} 子
                             </span>
@@ -654,12 +628,12 @@ export function DocumentsView({
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-0.5">
+                          <div className="-mr-2.5 flex items-center justify-end gap-0.5">
                             <Button
                               type="button"
                               variant="ghost"
                               size="xs"
-                              title="为此制度发布新版本（保留历史版本并蓝绿切换）"
+                              title="为此制度发布新版本"
                               disabled={isSubmitting}
                               onClick={() => {
                                 setTargetGroupForNewVersion(doc)
@@ -676,7 +650,7 @@ export function DocumentsView({
                               type="button"
                               variant="ghost"
                               size="xs"
-                              title="查看历史版本与一键回滚"
+                              title="查看历史版本"
                               onClick={() => handleOpenHistory(doc)}
                             >
                               <AppIcon
@@ -789,7 +763,7 @@ export function DocumentsView({
                     <div
                       key={ver.doc_id}
                       className={cn(
-                        "flex flex-col gap-2.5 rounded-lg border p-3.5 transition-colors",
+                        "flex flex-col gap-3 rounded-lg border p-4 transition-colors",
                         isActive
                           ? "border-foreground/30 bg-accent/30"
                           : "border-border bg-card"
@@ -797,20 +771,14 @@ export function DocumentsView({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 flex-col gap-1">
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="font-mono text-[11px]">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs text-muted-foreground">
                               rev #{ver.revision_seq ?? 1}
-                            </Badge>
-                            <Badge variant="outline" className="font-mono text-[11px]">
+                            </span>
+                            <span className="font-mono text-xs text-foreground">
                               {ver.version || "v1"}
-                            </Badge>
+                            </span>
                             <Badge variant={statusMeta.variant} className="text-[11px]">
-                              {isActive && (
-                                <AppIcon
-                                  icon={CheckmarkCircle02Icon}
-                                  data-icon="inline-start"
-                                />
-                              )}
                               {statusMeta.label}
                             </Badge>
                           </div>
@@ -886,14 +854,13 @@ export function DocumentsView({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="xs"
+                            size="icon-xs"
+                            aria-label="删除此版本"
+                            title="删除此版本"
                             className="text-destructive hover:text-destructive"
                             onClick={() => setDeletingDoc(ver)}
                           >
-                            <AppIcon
-                              icon={Delete02Icon}
-                              data-icon="inline-start"
-                            />
+                            <AppIcon icon={Delete02Icon} />
                           </Button>
                         </div>
                       </div>
@@ -933,11 +900,10 @@ export function DocumentsView({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认物理删除该版本文档？</AlertDialogTitle>
+            <AlertDialogTitle>确认删除该版本文档？</AlertDialogTitle>
             <AlertDialogDescription>
-              即将删除「{deletingDoc?.filename}」（版本 {deletingDoc?.version || "v1"}
-              ），系统将同步清理该版本的 PostgreSQL 父切片、Elasticsearch
-              向量索引与本地原文（不影响其他历史版本）。此操作无法撤销。
+              将删除「{deletingDoc?.filename}」（{deletingDoc?.version || "v1"}
+              ）及其检索索引与原文文件，不影响其他历史版本。此操作无法撤销。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
