@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from app.api.v1 import eval as eval_api
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
@@ -54,6 +55,7 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+app.include_router(eval_api.router, prefix="/api")
 
 def _resolve_upload_file(file_path: str) -> Path:
     """解析上传文件路径：优先精确匹配，未命中时自动在子目录中查找同名文件（兼容历史链接）"""

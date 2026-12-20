@@ -88,6 +88,32 @@ class EvalRunner:
             all_expected_covered=ret_outcome.all_expected_covered,
         )
 
+        trace_payload = {
+            "query": case.query,
+            "rewritten_query": trace.rewritten_query,
+            "retrieval_mode": retrieval_mode.value,
+            "dense_count": trace.dense_count,
+            "bm25_count": trace.bm25_count,
+            "low_confidence_rejected": trace.low_confidence_rejected,
+            "reranked_children": [
+                {
+                    "child_id": c.child_id,
+                    "doc_id": c.doc_id,
+                    "title": c.title,
+                    "version": c.version,
+                    "section_path": c.section_path,
+                    "page": c.page,
+                    "rrf_score": c.rrf_score,
+                    "rerank_score": c.rerank_score,
+                    "content_snippet": c.content[:300],
+                }
+                for c in trace.reranked_children
+            ],
+            "missing_expected_titles": ret_outcome.missing_expected_titles,
+            "forbidden_hits": ret_outcome.forbidden_hits,
+            "latency": trace.latency.model_dump(),
+        }
+
         return CaseEvalResult(
             case_id=case.id,
             category=case.category,
@@ -99,6 +125,7 @@ class EvalRunner:
             judge_result=None,
             root_cause=root_cause,
             total_ms=round(trace.latency.total_retrieval_ms, 1),
+            trace_payload=trace_payload,
         )
 
     async def _run_single_e2e_attempt(
@@ -148,6 +175,52 @@ class EvalRunner:
         )
         total_ms = round(ans.trace.latency.total_retrieval_ms + ans.generation_ms, 1)
 
+        trace_payload = {
+            "query": query,
+            "rewritten_query": ans.trace.rewritten_query,
+            "reference_answer": case.reference_answer,
+            "answer_text": ans.answer_text,
+            "is_fallback_rejected": ans.is_fallback_rejected,
+            "retrieval_mode": retrieval_mode.value,
+            "dense_count": ans.trace.dense_count,
+            "bm25_count": ans.trace.bm25_count,
+            "citations": [c.model_dump() for c in ans.citations],
+            "reranked_children": [
+                {
+                    "child_id": c.child_id,
+                    "doc_id": c.doc_id,
+                    "title": c.title,
+                    "version": c.version,
+                    "section_path": c.section_path,
+                    "page": c.page,
+                    "rrf_score": c.rrf_score,
+                    "rerank_score": c.rerank_score,
+                    "content_snippet": c.content[:300],
+                }
+                for c in ans.trace.reranked_children
+            ],
+            "parent_contexts": [
+                {
+                    "parent_id": p.parent_id,
+                    "doc_id": p.doc_id,
+                    "title": p.title,
+                    "version": p.version,
+                    "section_path": p.section_path,
+                    "page_start": p.page_start,
+                    "page_end": p.page_end,
+                    "top_score": p.top_score,
+                    "content_snippet": p.content[:500],
+                }
+                for p in ans.trace.parent_contexts
+            ],
+            "missing_expected_titles": ret_outcome.missing_expected_titles,
+            "forbidden_hits": ret_outcome.forbidden_hits,
+            "latency": {
+                **ans.trace.latency.model_dump(),
+                "generation_ms": round(ans.generation_ms, 1),
+            },
+        }
+
         result = CaseEvalResult(
             case_id=case.id,
             category=case.category,
@@ -159,6 +232,7 @@ class EvalRunner:
             judge_result=judge_result,
             root_cause=root_cause,
             total_ms=total_ms,
+            trace_payload=trace_payload,
         )
         return passed, result
 

@@ -16,9 +16,12 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ChatView } from "@/components/chat/ChatView"
 import { DocumentsView } from "@/components/documents/DocumentsView"
+import { BadCasesView } from "@/components/eval/BadCasesView"
+import { EvalDashboardView } from "@/components/eval/EvalDashboardView"
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { ThemeProvider } from "@/components/theme-provider"
 import {
+  createBadCase,
   deleteConversation,
   getConversationMessages,
   listConversations,
@@ -277,9 +280,14 @@ function AppShell() {
     [isStreaming, messages, handleSendMessage]
   )
 
-  // 记录单条 AI 回复的赞 / 踩反馈与 Badcase 原因（本地持久化，预留后期评测闭环接口）
+  // 记录单条 AI 回复的赞 / 踩反馈，点踩时同步上报至后端 Bad Case 收件箱
   const handleFeedback = useCallback(
-    (aiMessageId: string, rating: FeedbackRating, reason?: string) => {
+    async (
+      aiMessageId: string,
+      rating: FeedbackRating,
+      reason?: string,
+      expectedNotes?: string
+    ) => {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === aiMessageId
@@ -320,8 +328,48 @@ function AppShell() {
       } catch {
         // 忽略本地存储空间受限等异常
       }
+
+      // 点踩且有有效提问时，上报后端 POST /api/eval/bad-cases
+      if (rating === "down" && question.trim()) {
+        // 从回答文本中提取 Markdown 链接与《制度名》作为引用快照线索
+        const citedTitles = Array.from(
+          new Set(
+            Array.from(aiMsg.content.matchAll(/《([^《》]{2,80})》/g)).map(
+              (m) => m[1]
+            )
+          )
+        )
+        const traceSnapshot: Record<string, unknown> = {
+          org_ids: ["default"],
+          citations: citedTitles.map((title) => ({ title })),
+          preview_target: previewTarget
+            ? {
+                filename: previewTarget.filename,
+                page: previewTarget.page,
+                section_path: previewTarget.sectionPath,
+              }
+            : null,
+        }
+
+        try {
+          await createBadCase({
+            query: question,
+            answer: aiMsg.content,
+            expected_notes: expectedNotes ?? "",
+            reason_category: reason || "other",
+            source: "chat_feedback",
+            session_id: activeSessionId,
+            message_id: aiMessageId,
+            trace_snapshot: traceSnapshot,
+          })
+          toast.success(`已上报 Bad Case（${reason || "已记录"}）`)
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "上报失败"
+          toast.error(`Bad Case 上报失败：${msg}`)
+        }
+      }
     },
-    [activeSessionId, messages]
+    [activeSessionId, messages, previewTarget]
   )
 
   // 空对话态不显示重复的「开启新对话」标题，仅在已有会话时展示标题
@@ -435,12 +483,16 @@ function AppShell() {
                 : undefined
             }
           />
-        ) : (
+        ) : activeModule === "documents" ? (
           <DocumentsView
             documents={documents}
             isLoading={isLoadingDocs}
             onRefresh={refreshDocuments}
           />
+        ) : activeModule === "eval" ? (
+          <EvalDashboardView />
+        ) : (
+          <BadCasesView />
         )}
       </SidebarInset>
 

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -149,6 +149,10 @@ class CaseEvalResult(BaseModel):
     pass_pow_k: Optional[bool] = None         # 仅 high_risk 题在 k>1 时填充：连续 k 次全过
     paraphrase_consistent: Optional[bool] = None
     total_ms: float = 0.0
+    trace_payload: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="可选：检索召回、重排、生成正文、引用与耗时拆解明细（向后兼容历史 JSON 报告）",
+    )
 
 
 class GateViolation(BaseModel):
@@ -165,8 +169,13 @@ class EvalRunReport(BaseModel):
     run_id: str
     timestamp: str
     mode: Literal["retrieval", "e2e"]
+    profile: str = ""
     git_commit: str = ""
     dataset_path: str
+    dataset_name: str = ""
+    dataset_hash: str = ""
+    config_snapshot: Dict[str, Any] = Field(default_factory=dict)
+    duration_ms: float = 0.0
     summary_metrics: Dict[str, float]
     breakdown_by_category: Dict[str, Dict[str, float]] = Field(default_factory=dict)
     root_cause_counts: Dict[str, int] = Field(default_factory=dict)

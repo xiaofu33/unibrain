@@ -5,14 +5,26 @@ import {
 } from "@/services/mockData"
 import type {
   AsyncPublishResponse,
+  BadCaseCreateRequest,
+  BadCaseDetailResponse,
+  BadCaseExportJsonlResponse,
+  BadCaseListResponse,
+  BadCaseSource,
+  BadCaseStatus,
+  BadCaseUpdateRequest,
   ChatMessage,
   ConversationItem,
+  DiffStatus,
   DocumentListResponse,
   DocumentVersionsResponse,
+  EvalCaseDetailResponse,
+  EvalDiffResponse,
+  EvalRunListResponse,
   IngestionTaskInfo,
 } from "@/types/api"
 
 const API_BASE = "/api/v1"
+const EVAL_API_BASE = "/api/eval"
 
 /** 判断是否通过 URL 参数 ?demo=1 强制开启演示数据 */
 function isForceDemoMode(): boolean {
@@ -315,4 +327,170 @@ export async function deleteDocument(docKey: string): Promise<void> {
     }
     throw new Error(detail)
   }
+}
+
+// ------------------------------------------------------------------
+// 评测大盘、Run Diff 与 Bad Case 闭环真实 API 客户端
+// ------------------------------------------------------------------
+
+async function parseEvalError(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await res.json()) as { detail?: string }
+    if (data.detail) return data.detail
+  } catch {
+    // 忽略非 JSON 错误体
+  }
+  return `${fallback} (${res.status})`
+}
+
+export interface ListEvalRunsParams {
+  dataset_name?: string
+  profile?: string
+  gate_passed?: boolean
+  limit?: number
+  offset?: number
+}
+
+/** 获取历史评测跑批列表及趋势图核心指标摘要 */
+export async function listEvalRuns(
+  params: ListEvalRunsParams = {}
+): Promise<EvalRunListResponse> {
+  const qs = new URLSearchParams()
+  if (params.dataset_name) qs.set("dataset_name", params.dataset_name)
+  if (params.profile) qs.set("profile", params.profile)
+  if (typeof params.gate_passed === "boolean") {
+    qs.set("gate_passed", String(params.gate_passed))
+  }
+  if (params.limit !== undefined) qs.set("limit", String(params.limit))
+  if (params.offset !== undefined) qs.set("offset", String(params.offset))
+
+  const query = qs.toString()
+  const res = await fetch(`${EVAL_API_BASE}/runs${query ? `?${query}` : ""}`)
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "获取评测跑批列表失败"))
+  }
+  return (await res.json()) as EvalRunListResponse
+}
+
+export interface DiffEvalRunsParams {
+  base_run_id: string
+  target_run_id: string
+  only_changed?: boolean
+  diff_status?: DiffStatus
+}
+
+/** 对比两次实验跑批的核心指标 Delta 与逐题 Diff 明细 */
+export async function diffEvalRuns(
+  params: DiffEvalRunsParams
+): Promise<EvalDiffResponse> {
+  const qs = new URLSearchParams({
+    base_run_id: params.base_run_id,
+    target_run_id: params.target_run_id,
+  })
+  if (params.only_changed) qs.set("only_changed", "true")
+  if (params.diff_status) qs.set("diff_status", params.diff_status)
+
+  const res = await fetch(`${EVAL_API_BASE}/diff?${qs.toString()}`)
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "获取实验对比失败"))
+  }
+  return (await res.json()) as EvalDiffResponse
+}
+
+/** 按需懒加载指定跑批下单条用例的完整 scores 与 trace_payload */
+export async function getEvalCaseDetail(
+  runId: string,
+  caseId: string
+): Promise<EvalCaseDetailResponse> {
+  const res = await fetch(
+    `${EVAL_API_BASE}/runs/${encodeURIComponent(runId)}/cases/${encodeURIComponent(caseId)}`
+  )
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "获取用例详情失败"))
+  }
+  return (await res.json()) as EvalCaseDetailResponse
+}
+
+/** 提交线上点踩/纠错或人工录入的 Bad Case */
+export async function createBadCase(
+  payload: BadCaseCreateRequest
+): Promise<BadCaseDetailResponse> {
+  const res = await fetch(`${EVAL_API_BASE}/bad-cases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "提交 Bad Case 失败"))
+  }
+  return (await res.json()) as BadCaseDetailResponse
+}
+
+export interface ListBadCasesParams {
+  status?: BadCaseStatus
+  reason_category?: string
+  source?: BadCaseSource
+  limit?: number
+  offset?: number
+}
+
+/** 分页查询 Bad Case 收件箱列表 */
+export async function listBadCases(
+  params: ListBadCasesParams = {}
+): Promise<BadCaseListResponse> {
+  const qs = new URLSearchParams()
+  if (params.status) qs.set("status", params.status)
+  if (params.reason_category) qs.set("reason_category", params.reason_category)
+  if (params.source) qs.set("source", params.source)
+  if (params.limit !== undefined) qs.set("limit", String(params.limit))
+  if (params.offset !== undefined) qs.set("offset", String(params.offset))
+
+  const query = qs.toString()
+  const res = await fetch(
+    `${EVAL_API_BASE}/bad-cases${query ? `?${query}` : ""}`
+  )
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "获取 Bad Case 列表失败"))
+  }
+  return (await res.json()) as BadCaseListResponse
+}
+
+/** 获取单条 Bad Case 完整详情（含完整 trace_snapshot） */
+export async function getBadCaseDetail(
+  badCaseId: number
+): Promise<BadCaseDetailResponse> {
+  const res = await fetch(`${EVAL_API_BASE}/bad-cases/${badCaseId}`)
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "获取 Bad Case 详情失败"))
+  }
+  return (await res.json()) as BadCaseDetailResponse
+}
+
+/** 更新 Bad Case 状态、归因备注与 promoted_case_id */
+export async function updateBadCase(
+  badCaseId: number,
+  payload: BadCaseUpdateRequest
+): Promise<BadCaseDetailResponse> {
+  const res = await fetch(`${EVAL_API_BASE}/bad-cases/${badCaseId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "更新 Bad Case 失败"))
+  }
+  return (await res.json()) as BadCaseDetailResponse
+}
+
+/** 将 Bad Case 导出为标准 golden_v1.jsonl 单行文本 */
+export async function exportBadCaseJsonl(
+  badCaseId: number
+): Promise<BadCaseExportJsonlResponse> {
+  const res = await fetch(
+    `${EVAL_API_BASE}/bad-cases/${badCaseId}/export-jsonl`
+  )
+  if (!res.ok) {
+    throw new Error(await parseEvalError(res, "导出 JSONL 失败"))
+  }
+  return (await res.json()) as BadCaseExportJsonlResponse
 }

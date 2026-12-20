@@ -1,5 +1,6 @@
 from functools import lru_cache
 from app.infra.db.repositories.document_repo import DocumentRepository
+from app.infra.db.repositories.eval_repo import EvalRepository
 from app.infra.db.repositories.history_repo import HistoryRepository
 from app.infra.db.repositories.task_repo import IngestionTaskRepository
 from app.infra.mq.rocketmq_client import RocketMQEventProducer, get_rocketmq_producer
@@ -32,6 +33,11 @@ def get_task_repo() -> IngestionTaskRepository:
 @lru_cache(maxsize=1)
 def get_history_repo() -> HistoryRepository:
     return HistoryRepository()
+
+
+@lru_cache(maxsize=1)
+def get_eval_repo() -> EvalRepository:
+    return EvalRepository()
 
 
 def get_mq_producer() -> RocketMQEventProducer:

@@ -18,6 +18,7 @@ import {
 } from "@hugeicons/core-free-icons"
 import { AppIcon } from "@/components/ui/app-icon"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   ChatContainerContent,
@@ -38,11 +39,17 @@ import {
   MessageAction,
   MessageActions,
 } from "@/components/ui/message"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { PromptSuggestion } from "@/components/ui/prompt-suggestion"
 import { ScrollButton } from "@/components/ui/scroll-button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SystemMessage } from "@/components/ui/system-message"
+import { Textarea } from "@/components/ui/textarea"
 import { MarkdownContent } from "@/components/chat/MarkdownContent"
 import { PdfPreviewPanel } from "@/components/chat/PdfPreviewPanel"
 import { PromptBar } from "@/components/chat/PromptBar"
@@ -71,8 +78,9 @@ interface ChatViewProps {
   onFeedback: (
     aiMessageId: string,
     rating: FeedbackRating,
-    reason?: string
-  ) => void
+    reason?: string,
+    expectedNotes?: string
+  ) => Promise<void> | void
   onOpenPreview: (target: PreviewTarget) => void
   onClosePreview: () => void
   onRenameSession?: () => void
@@ -122,8 +130,12 @@ interface AssistantMessageItemProps {
   onCopy: (id: string, text: string) => void
   onRegenerate: (aiMessageId: string) => void
   onRate: (msg: ChatMessage, rating: FeedbackRating) => void
-  onSelectBadcaseReason: (msgId: string, reason: string) => void
-  onExpandBadcase: (msgId: string) => void
+  onSubmitBadcase: (
+    msgId: string,
+    reason: string,
+    expectedNotes: string
+  ) => Promise<void> | void
+  onExpandBadcase: (msgId: string | null) => void
   onOpenPreview: (target: PreviewTarget) => void
 }
 
@@ -139,7 +151,7 @@ function AssistantMessageItem({
   onCopy,
   onRegenerate,
   onRate,
-  onSelectBadcaseReason,
+  onSubmitBadcase,
   onExpandBadcase,
   onOpenPreview,
 }: AssistantMessageItemProps) {
@@ -147,11 +159,27 @@ function AssistantMessageItem({
     msg.content,
     Boolean(msg.isStreaming)
   )
+  const [selectedReason, setSelectedReason] = useState<string>(
+    msg.feedback?.reason ?? BADCASE_REASONS[0]
+  )
+  const [noteInput, setNoteInput] = useState("")
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false)
 
   const showActions = !isRevealing && !msg.error && Boolean(msg.content)
   const isDown = msg.feedback?.rating === "down"
   const isUp = msg.feedback?.rating === "up"
-  const showBadcasePicker = expandedBadcaseId === msg.id && isDown
+  const popoverOpen = expandedBadcaseId === msg.id
+
+  const handleConfirmBadcase = async () => {
+    setIsSubmittingFeedback(true)
+    try {
+      await onSubmitBadcase(msg.id, selectedReason, noteInput.trim())
+      setNoteInput("")
+      onExpandBadcase(null)
+    } finally {
+      setIsSubmittingFeedback(false)
+    }
+  }
 
   return (
     <Message className="group flex-col">
@@ -257,71 +285,121 @@ function AssistantMessageItem({
                 </Button>
               </MessageAction>
 
-              <MessageAction
-                tooltip={
-                  msg.feedback?.reason
-                    ? `已标记 Badcase：${msg.feedback.reason}`
-                    : "回答有问题（记录 Badcase）"
-                }
+              <Popover
+                open={popoverOpen}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setSelectedReason(
+                      msg.feedback?.reason ?? BADCASE_REASONS[0]
+                    )
+                    onExpandBadcase(msg.id)
+                  } else {
+                    onExpandBadcase(null)
+                  }
+                }}
               >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="记录 Badcase"
-                  aria-pressed={isDown}
-                  onClick={() => onRate(msg, "down")}
-                  className={cn(
-                    "rounded-lg text-muted-foreground hover:text-foreground",
-                    isDown &&
-                      "bg-destructive/10 text-destructive hover:text-destructive"
-                  )}
+                <MessageAction
+                  tooltip={
+                    msg.feedback?.reason
+                      ? `已上报 Bad Case：${msg.feedback.reason}`
+                      : "反馈问题（上报 Bad Case）"
+                  }
                 >
-                  <AppIcon
-                    icon={ThumbsDownIcon}
-                    tone={isDown ? "strong" : "subtle"}
-                    className="size-3.5"
-                  />
-                </Button>
-              </MessageAction>
-
-              {isDown && msg.feedback?.reason && !showBadcasePicker && (
-                <button
-                  type="button"
-                  onClick={() => onExpandBadcase(msg.id)}
-                  className="ml-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive transition-colors hover:bg-destructive/15"
-                >
-                  {msg.feedback.reason}
-                </button>
-              )}
-            </MessageActions>
-
-            {/* 点踩后展开的轻量化 Badcase 归因标签条 */}
-            {showBadcasePicker && (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 px-3 py-2">
-                <span className="text-xs text-muted-foreground">
-                  问题类型：
-                </span>
-                {BADCASE_REASONS.map((reason) => {
-                  const active = msg.feedback?.reason === reason
-                  return (
-                    <button
-                      key={reason}
+                  <PopoverTrigger asChild>
+                    <Button
                       type="button"
-                      onClick={() => onSelectBadcaseReason(msg.id, reason)}
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="反馈问题"
+                      aria-pressed={isDown}
                       className={cn(
-                        "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-                        active
-                          ? "border-destructive/40 bg-destructive/10 text-destructive"
-                          : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                        "rounded-lg text-muted-foreground hover:text-foreground",
+                        isDown &&
+                          "bg-destructive/10 text-destructive hover:text-destructive"
                       )}
                     >
-                      {reason}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
+                      <AppIcon
+                        icon={ThumbsDownIcon}
+                        tone={isDown ? "strong" : "subtle"}
+                        className="size-3.5"
+                      />
+                    </Button>
+                  </PopoverTrigger>
+                </MessageAction>
+
+                <PopoverContent
+                  align="start"
+                  side="top"
+                  sideOffset={8}
+                  className="w-80 gap-3 rounded-xl p-3.5 shadow-raised"
+                >
+                  <div className="text-xs font-medium text-foreground">
+                    标记 Bad Case
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BADCASE_REASONS.map((reason) => {
+                      const active = selectedReason === reason
+                      return (
+                        <Button
+                          key={reason}
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setSelectedReason(reason)}
+                          className={cn(
+                            "h-6 rounded-full border px-2.5 text-xs font-normal",
+                            active
+                              ? "border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
+                              : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                          )}
+                        >
+                          {reason}
+                        </Button>
+                      )
+                    })}
+                  </div>
+
+                  <Textarea
+                    value={noteInput}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                    placeholder="可选：补充期望答案或错误点"
+                    rows={2}
+                    className="min-h-14 resize-none rounded-lg text-xs"
+                  />
+
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => onExpandBadcase(null)}
+                      className="rounded-lg"
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      disabled={isSubmittingFeedback}
+                      onClick={() => void handleConfirmBadcase()}
+                      className="rounded-lg"
+                    >
+                      {isSubmittingFeedback ? "提交中..." : "提交"}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {isDown && msg.feedback?.reason && (
+                <Badge
+                  variant="destructive"
+                  className="ml-1 cursor-pointer font-normal"
+                  onClick={() => onExpandBadcase(msg.id)}
+                >
+                  {msg.feedback.reason}
+                </Badge>
+              )}
+            </MessageActions>
           </div>
         )}
       </div>
@@ -434,20 +512,19 @@ export function ChatView({
   }
 
   const handleRate = (msg: ChatMessage, rating: FeedbackRating) => {
-    onFeedback(msg.id, rating, rating === "down" ? msg.feedback?.reason : undefined)
-    if (rating === "down") {
-      setExpandedBadcaseId(msg.id)
-      toast.info("已标记为待改进回答，可补充具体原因")
-    } else {
+    void onFeedback(msg.id, rating, rating === "down" ? msg.feedback?.reason : undefined)
+    if (rating === "up") {
       setExpandedBadcaseId((curr) => (curr === msg.id ? null : curr))
       toast.success("感谢反馈，已记录正向样本")
     }
   }
 
-  const handleSelectBadcaseReason = (msgId: string, reason: string) => {
-    onFeedback(msgId, "down", reason)
-    setExpandedBadcaseId(null)
-    toast.success(`已记录 Badcase 原因：${reason}`)
+  const handleSubmitBadcase = async (
+    msgId: string,
+    reason: string,
+    expectedNotes: string
+  ) => {
+    await onFeedback(msgId, "down", reason, expectedNotes)
   }
 
   /** 将当前多轮对话整理为 Markdown 文本，供复制或导出使用 */
@@ -667,7 +744,7 @@ export function ChatView({
                         onCopy={(id, text) => void handleCopy(id, text)}
                         onRegenerate={onRegenerate}
                         onRate={handleRate}
-                        onSelectBadcaseReason={handleSelectBadcaseReason}
+                        onSubmitBadcase={handleSubmitBadcase}
                         onExpandBadcase={setExpandedBadcaseId}
                         onOpenPreview={onOpenPreview}
                       />

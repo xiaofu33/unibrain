@@ -31,6 +31,11 @@ _COMPAT_MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS ix_documents_doc_group_id ON documents (doc_group_id)",
     "CREATE INDEX IF NOT EXISTS ix_documents_content_hash ON documents (content_hash)",
     "CREATE INDEX IF NOT EXISTS idx_doc_group_rev ON documents (doc_group_id, revision_seq)",
+    # 评测模块幂等索引补齐（确保老库升级或外部建表后索引一致）
+    "CREATE INDEX IF NOT EXISTS idx_eval_runs_filter ON eval_runs (dataset_name, profile, gate_passed, created_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_eval_case_run_case ON eval_case_results (run_id, case_id)",
+    "CREATE INDEX IF NOT EXISTS idx_eval_case_run_passed_risk ON eval_case_results (run_id, passed, is_high_risk)",
+    "CREATE INDEX IF NOT EXISTS idx_eval_bad_cases_filter ON eval_bad_cases (status, reason_category, source, created_at)",
 ]
 
 

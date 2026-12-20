@@ -22,6 +22,7 @@ class EvalSettings(BaseSettings):
     EVAL_MAX_CONCURRENCY: int = 5
     EVAL_TOP_K: int = 5
     EVAL_REPORTS_DIR: str = "eval/reports"
+    EVAL_PERSIST_TO_DB: bool = True
 
     # ── PII 脱敏扫描白名单（如公开客服热线、公共服务邮箱）──
     EVAL_PII_WHITELIST: List[str] = []

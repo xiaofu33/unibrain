@@ -4,6 +4,7 @@ import {
   Copy01Icon,
   Delete02Icon,
   Folder02Icon,
+  InboxIcon,
   Moon02Icon,
   MoreHorizontalIcon,
   PencilEdit02Icon,
@@ -180,15 +181,41 @@ export function AppSidebar({
 
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip="检索统计"
-                  onClick={() => toast.info("检索统计看板即将接入")}
+                  tooltip="实验对比"
+                  isActive={activeModule === "eval"}
+                  onClick={() => onSelectModule("eval")}
                   className="h-9 gap-1.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
                 >
                   <AppIcon
                     icon={BarChartIcon}
-                    className="text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                    active={activeModule === "eval"}
+                    className={
+                      activeModule === "eval"
+                        ? "text-sidebar-foreground"
+                        : "text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                    }
                   />
-                  <span>检索统计</span>
+                  <span>实验对比</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Bad Case"
+                  isActive={activeModule === "badcases"}
+                  onClick={() => onSelectModule("badcases")}
+                  className="h-9 gap-1.5 rounded-lg px-2.5 text-[14px] font-normal tracking-normal text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:text-sidebar-foreground [&_svg]:size-[17px]"
+                >
+                  <AppIcon
+                    icon={InboxIcon}
+                    active={activeModule === "badcases"}
+                    className={
+                      activeModule === "badcases"
+                        ? "text-sidebar-foreground"
+                        : "text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground/85"
+                    }
+                  />
+                  <span>Bad Case</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

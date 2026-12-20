@@ -1,9 +1,10 @@
+import hashlib
 import json
 import subprocess
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Sequence
+from typing import Any, Dict, List, Literal, Optional, Sequence
 import numpy as np
 from eval.config import EvalSettings, eval_settings
 from eval.schemas import (
@@ -26,6 +27,20 @@ def get_git_commit() -> str:
             text=True,
         )
         return out.strip()
+    except Exception:
+        return ""
+
+
+def compute_file_sha256(path: Path) -> str:
+    """计算数据集文件的 SHA-256 哈希，文件不存在时返回空字符串"""
+    try:
+        if not path.is_file():
+            return ""
+        hasher = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                hasher.update(chunk)
+        return hasher.hexdigest()
     except Exception:
         return ""
 
@@ -292,6 +307,9 @@ def build_report(
     top_k: int = 5,
     baseline: Optional[EvalRunReport] = None,
     cfg: Optional[EvalSettings] = None,
+    profile: Optional[str] = None,
+    config_snapshot: Optional[Dict[str, Any]] = None,
+    duration_ms: Optional[float] = None,
 ) -> EvalRunReport:
     """构建完整评测报告并完成 CI 门禁校验"""
     now = datetime.now(timezone.utc)
@@ -299,13 +317,26 @@ def build_report(
     summary = compute_summary_metrics(cases, results, mode=mode, top_k=top_k)
     breakdown = compute_category_breakdown(cases, results, top_k=top_k)
     rc_counter = Counter(r.root_cause for r in results if r.root_cause != "none")
+    ds_path = Path(dataset_path)
+    resolved_dataset_name = ds_path.stem if dataset_path else ""
+    resolved_dataset_hash = compute_file_sha256(ds_path) if dataset_path else ""
+    resolved_duration_ms = (
+        round(float(duration_ms), 1)
+        if duration_ms is not None
+        else round(sum(r.total_ms for r in results), 1)
+    )
 
     draft = EvalRunReport(
         run_id=run_id,
         timestamp=now.isoformat(),
         mode=mode,
+        profile=(profile or mode).strip() or mode,
         git_commit=get_git_commit(),
         dataset_path=dataset_path,
+        dataset_name=resolved_dataset_name,
+        dataset_hash=resolved_dataset_hash,
+        config_snapshot=config_snapshot or {"mode": mode, "top_k": top_k},
+        duration_ms=resolved_duration_ms,
         summary_metrics=summary,
         breakdown_by_category=breakdown,
         root_cause_counts=dict(rc_counter),
