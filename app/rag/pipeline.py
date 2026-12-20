@@ -7,6 +7,10 @@ from app.infra.db.repositories.document_repo import DocumentRepository
 from app.infra.db.repositories.history_repo import HistoryRepository
 from app.infra.llm.chat_client import ChatModelClient
 from app.infra.llm.rerank_client import RerankClient
+from app.rag.citation_normalizer import (
+    normalize_book_titles,
+    normalize_book_titles_stream,
+)
 from app.rag.context_builder import ParentContextBuilder
 from app.rag.prompts import (
     LOW_CONFIDENCE_FALLBACK_MSG,
@@ -201,10 +205,20 @@ class RAGPipeline:
             yield LOW_CONFIDENCE_FALLBACK_MSG
             return
 
-        user_prompt = build_qa_user_prompt(context=context, question=question)
-        async for delta in self.chat_client.astream_answer(
+        allowed_titles = [ctx.title for ctx in trace.parent_contexts if ctx.title]
+        user_prompt = build_qa_user_prompt(
+            context=context,
+            question=question,
+            allowed_titles=allowed_titles,
+        )
+        raw_stream = self.chat_client.astream_answer(
             system_prompt=QA_SYSTEM_PROMPT,
             user_prompt=user_prompt,
+        )
+        async for delta in normalize_book_titles_stream(
+            raw_stream,
+            canonical_titles=allowed_titles,
+            context_text=context,
         ):
             yield delta
 
@@ -275,11 +289,21 @@ class RAGPipeline:
             )
 
         gen_start = time.perf_counter()
-        user_prompt = build_qa_user_prompt(context=context, question=question)
-        answer_text = await self.chat_client.ainvoke_text(
+        allowed_titles = [ctx.title for ctx in trace.parent_contexts if ctx.title]
+        user_prompt = build_qa_user_prompt(
+            context=context,
+            question=question,
+            allowed_titles=allowed_titles,
+        )
+        raw_answer_text = await self.chat_client.ainvoke_text(
             system_prompt=QA_SYSTEM_PROMPT,
             user_prompt=user_prompt,
             use_rewriter=False,
+        )
+        answer_text = normalize_book_titles(
+            raw_answer_text,
+            canonical_titles=allowed_titles,
+            context_text=context,
         )
         generation_ms = (time.perf_counter() - gen_start) * 1000.0
 
