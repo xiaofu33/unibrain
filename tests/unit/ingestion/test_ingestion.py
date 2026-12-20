@@ -98,3 +98,23 @@ def test_mineru_zip_extraction_attaches_image_base64():
     assert len(content_list) == 2
     assert content_list[1].get("image_base64")
     assert "审批流程" in raw_md
+
+
+def test_recursive_text_splitter_respects_size_and_overlap():
+    """验证自研递归切分器在中文标点切分、重叠保留与无标点硬切分下的边界行为"""
+    from app.ingestion.chunker import RecursiveTextSplitter
+
+    splitter = RecursiveTextSplitter(chunk_size=30, chunk_overlap=8)
+
+    # 1. 中文句子按句号切分并保留重叠
+    text = "第一条差旅住宿需提前审批。第二条超标部分原则上由个人承担。第三条特殊情况经分管领导批准。"
+    chunks = splitter.split_text(text)
+    assert len(chunks) >= 2
+    assert all(len(c) <= 30 for c in chunks)
+
+    # 2. 无标点连续长文本触发字符级硬切分，并保持重叠
+    dense = "甲" * 15 + "乙" * 15 + "丙" * 15 + "丁" * 15
+    dense_chunks = splitter.split_text(dense)
+    assert len(dense_chunks) >= 2
+    assert all(len(c) <= 30 for c in dense_chunks)
+    assert dense_chunks[0][-8:] == dense_chunks[1][:8]

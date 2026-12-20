@@ -1,7 +1,6 @@
 import hashlib
 import re
-from typing import List, Tuple
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from typing import Callable, List, Sequence, Tuple
 from app.core.config import settings
 from app.schemas.document import (
     BlockType,
@@ -15,6 +14,120 @@ from app.schemas.document import (
 _MERGEABLE_SHORT_TITLES = ("总则", "适用范围", "术语定义", "定义", "附则", "目的")
 # 按“第X条”切分条款语义单元
 _ARTICLE_SPLIT_RE = re.compile(r"(?=\n?第[一二三四五六七八九十百零\d]+条[\s　：:])")
+
+
+class RecursiveTextSplitter:
+    """
+    轻量纯 Python 递归字符切分器（零第三方框架依赖）：
+    按分隔符优先级逐级切分长文本，并在相邻块之间保留 chunk_overlap 字符重叠。
+    """
+
+    def __init__(
+        self,
+        chunk_size: int = 400,
+        chunk_overlap: int = 60,
+        separators: Sequence[str] = ("\n\n", "\n", "。", "；", "，", " ", ""),
+        length_function: Callable[[str], int] = len,
+    ):
+        if chunk_size <= 0:
+            raise ValueError("chunk_size 必须大于 0")
+        if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+            raise ValueError("chunk_overlap 必须满足 0 <= chunk_overlap < chunk_size")
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+        self.separators = tuple(separators)
+        self.length_function = length_function
+
+    def split_text(self, text: str) -> List[str]:
+        """将输入文本递归切分为不超过 chunk_size 的片段列表"""
+        return self._split_recursive(text, self.separators)
+
+    def _split_recursive(self, text: str, separators: Sequence[str]) -> List[str]:
+        if not text:
+            return []
+        if self.length_function(text) <= self.chunk_size:
+            stripped = text.strip()
+            return [stripped] if stripped else []
+
+        # 选择当前文本中命中的最高优先级分隔符
+        separator = separators[-1] if separators else ""
+        next_separators: Sequence[str] = ()
+        for idx, sep in enumerate(separators):
+            if sep == "":
+                separator = ""
+                next_separators = ()
+                break
+            if sep in text:
+                separator = sep
+                next_separators = separators[idx + 1 :]
+                break
+
+        splits = text.split(separator) if separator else list(text)
+        final_chunks: List[str] = []
+        good_splits: List[str] = []
+
+        for part in splits:
+            if self.length_function(part) <= self.chunk_size:
+                good_splits.append(part)
+            else:
+                if good_splits:
+                    final_chunks.extend(self._merge_splits(good_splits, separator))
+                    good_splits = []
+                if not next_separators:
+                    final_chunks.extend(self._hard_split(part))
+                else:
+                    final_chunks.extend(self._split_recursive(part, next_separators))
+
+        if good_splits:
+            final_chunks.extend(self._merge_splits(good_splits, separator))
+
+        return final_chunks
+
+    def _hard_split(self, text: str) -> List[str]:
+        """无可用分隔符时按固定步长硬切分，保证不超长且保留重叠"""
+        step = self.chunk_size - self.chunk_overlap
+        chunks: List[str] = []
+        for start in range(0, len(text), step):
+            piece = text[start : start + self.chunk_size].strip()
+            if piece:
+                chunks.append(piece)
+            if start + self.chunk_size >= len(text):
+                break
+        return chunks
+
+    def _merge_splits(self, splits: List[str], separator: str) -> List[str]:
+        """按 chunk_size 与 chunk_overlap 滑动合并细碎片段"""
+        sep_len = self.length_function(separator)
+        docs: List[str] = []
+        current_parts: List[str] = []
+        total_len = 0
+
+        for part in splits:
+            part_len = self.length_function(part)
+            added_len = part_len + (sep_len if current_parts else 0)
+
+            if current_parts and total_len + added_len > self.chunk_size:
+                merged = separator.join(current_parts).strip()
+                if merged:
+                    docs.append(merged)
+
+                # 收缩窗口至不超过 chunk_overlap，同时确保放入新片段后不超限
+                while current_parts and (
+                    total_len > self.chunk_overlap
+                    or (total_len + part_len + sep_len > self.chunk_size and total_len > 0)
+                ):
+                    removed = current_parts.pop(0)
+                    total_len -= self.length_function(removed) + (sep_len if current_parts else 0)
+
+            current_parts.append(part)
+            total_len += part_len + (sep_len if len(current_parts) > 1 else 0)
+
+        if current_parts:
+            merged = separator.join(current_parts).strip()
+            if merged:
+                docs.append(merged)
+
+        return docs
 
 
 class ParentChildChunker:
@@ -34,10 +147,10 @@ class ParentChildChunker:
         self.child_chunk_size = child_chunk_size
         self.child_chunk_overlap = child_chunk_overlap
         self.short_section_threshold = short_section_threshold
-        self.recursive_splitter = RecursiveCharacterTextSplitter(
+        self.recursive_splitter = RecursiveTextSplitter(
             chunk_size=self.child_chunk_size,
             chunk_overlap=self.child_chunk_overlap,
-            separators=["\n\n", "\n", "。", "；", "，", " ", ""],
+            separators=("\n\n", "\n", "。", "；", "，", " ", ""),
             length_function=len,
         )
 

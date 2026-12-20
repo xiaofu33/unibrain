@@ -1,8 +1,7 @@
 import json
 import re
 from typing import Any, List, Optional
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 from pydantic import BaseModel, Field
 from eval.config import EvalSettings, eval_settings
 from eval.schemas import CaseCategory, EvalCase, JudgeResult, RedlineGates
@@ -112,14 +111,11 @@ class SemanticJudge:
 
     def _get_client(self) -> Any:
         if self._client is None:
-            self._client = ChatOpenAI(
-                model=self.model_name,
+            self._client = AsyncOpenAI(
                 api_key=self.cfg.effective_judge_key or "placeholder",
-                base_url=self.cfg.effective_judge_base,
-                temperature=0.0,
-                max_tokens=1024,
+                base_url=self.cfg.effective_judge_base.rstrip("/"),
                 timeout=self.cfg.EVAL_JUDGE_TIMEOUT_SECONDS,
-                streaming=False,
+                http_client=DefaultAsyncHttpxClient(trust_env=False),
             )
         return self._client
 
@@ -136,12 +132,22 @@ class SemanticJudge:
             answer_text=answer_text,
         )
         messages = [
-            SystemMessage(content=JUDGE_SYSTEM_PROMPT),
-            HumanMessage(content=user_prompt),
+            {"role": "system", "content": JUDGE_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
         ]
         client = self._get_client()
-        resp = await client.ainvoke(messages)
-        raw_content = str(getattr(resp, "content", resp)).strip()
+        resp = await client.chat.completions.create(
+            model=self.model_name,
+            messages=messages,
+            temperature=0.0,
+            max_tokens=1024,
+            stream=False,
+        )
+        raw_content = (
+            str(resp.choices[0].message.content or "").strip()
+            if getattr(resp, "choices", None)
+            else ""
+        )
 
         json_str = _extract_json_block(raw_content)
         parsed = _RawJudgeOutput.model_validate(json.loads(json_str))

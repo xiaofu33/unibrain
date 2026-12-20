@@ -334,9 +334,22 @@ class TestRetrievalAndRules:
 class TestJudgeAndWaterfallRootCause:
     @pytest.mark.asyncio
     async def test_semantic_judge_parses_fenced_json(self):
-        fake_llm = AsyncMock()
-        fake_llm.ainvoke.return_value = SimpleNamespace(
-            content='```json\n{"core_fact_pass": true, "exception_pass": false, "faithfulness_pass": true, "unsupported_claims": [], "reason": "漏掉提前3天审批但书"}\n```'
+        fake_llm = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=AsyncMock(
+                        return_value=SimpleNamespace(
+                            choices=[
+                                SimpleNamespace(
+                                    message=SimpleNamespace(
+                                        content='```json\n{"core_fact_pass": true, "exception_pass": false, "faithfulness_pass": true, "unsupported_claims": [], "reason": "漏掉提前3天审批但书"}\n```'
+                                    )
+                                )
+                            ]
+                        )
+                    )
+                )
+            )
         )
         judge = SemanticJudge(llm_client=fake_llm)
         case = EvalCase(
