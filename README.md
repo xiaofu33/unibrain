@@ -38,7 +38,7 @@ docker compose up -d db es rmqnamesrv rmqbroker rmq-init
 uv sync
 cp .env.example .env
 
-# 3. 构建前端静态资源（可选，未构建时自动回退 static/index.html）
+# 3. 构建前端静态资源（生成 frontend/dist 供后端直接托管）
 pnpm --dir frontend install
 pnpm --dir frontend run build
 ```

@@ -104,11 +104,14 @@ if os.path.isdir(FRONTEND_ASSETS_DIR):
 
 @app.get("/")
 def serve_index():
-    """优先托管构建后的 React + shadcn 前端，未构建时回退旧版静态页"""
+    """托管构建后的 React + shadcn 前端"""
     built_index = os.path.join(FRONTEND_DIST_DIR, "index.html")
     if os.path.isfile(built_index):
-        return FileResponse(built_index)
-    return FileResponse("static/index.html")
+        return FileResponse(built_index, headers={"Cache-Control": "no-cache"})
+    raise HTTPException(
+        status_code=503,
+        detail="前端静态资源尚未构建，请先执行: pnpm --dir frontend run build",
+    )
 
 
 @app.get("/health")
